@@ -8,6 +8,7 @@ for (const [lang,l] of Object.entries(languages)) test("Localized page "+lang,as
   assert.ok(text.includes('<html lang="'+lang+'">'));
   assert.ok(text.includes(copy[lang].hero[0]));
   for(const name of founders) assert.ok(text.includes(name));
+  for(const name of ["serge-rollinger","carole-hoffmann","luca-tomasi"]) assert.ok(text.includes('src="/assets/'+name+'.webp"'));
   for(const word of ["Kaizen","Kizuna","Takumi","4–12","13–17","18+",club.phone])assert.ok(text.includes(word),word);
   assert.ok(text.includes('href="tel:'+club.tel+'"'));
   for(const id of ["club","training","founders","contact"]) {assert.ok(text.includes('id="'+id+'"'));assert.ok(text.includes('href="#'+id+'"'));}
@@ -19,4 +20,4 @@ test("All translations have matching keys",()=>{
   const keys=Object.keys(copy.fr).sort();
   for(const c of Object.values(copy)){assert.deepEqual(Object.keys(c).sort(),keys);assert.equal(c.groups.length,3);assert.equal(c.bios.length,3);assert.equal(c.values.length,3);}
 });
-test("Assets exist",async()=>{for(const p of ["style.css","site.js","sando-logo.webp"])assert.ok((await readFile(new URL("../dist/assets/"+p,import.meta.url))).length>0);});
+test("Assets exist",async()=>{for(const p of ["style.css","site.js","sando-logo.webp","serge-rollinger.webp","carole-hoffmann.webp","luca-tomasi.webp"])assert.ok((await readFile(new URL("../dist/assets/"+p,import.meta.url))).length>0);});

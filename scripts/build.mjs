@@ -5,6 +5,7 @@ const out = new URL("../dist/", import.meta.url);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ids = ["club","training","founders","contact"];
 const kanji = ["改善","絆","匠"];
+const portraits = ["serge-rollinger.webp","carole-hoffmann.webp","luca-tomasi.webp"];
 const logo = '<img src="/assets/sando-logo.webp" width="800" height="800" alt="Karate Club Sandō – Kaizen, Kizuna, Takumi">';
 function render(lang){
   const t = copy[lang], e = esc;
@@ -12,7 +13,7 @@ function render(lang){
   const langs = Object.entries(languages).map(([code,l])=>'<a href="'+l.path+'" lang="'+code+'" hreflang="'+code+'" aria-label="'+e(l.name)+'"'+(code===lang?' aria-current="page"':'')+'>'+l.label+'</a>').join("");
   const values = t.values.map((v,i)=>'<article class="value"><span class="kanji" lang="ja" aria-hidden="true">'+kanji[i]+'</span><div><h3>'+e(v[0])+'</h3><strong>'+e(v[1])+'</strong><p>'+e(v[2])+'</p></div></article>').join("");
   const groups = t.groups.map(g=>'<article class="card"><div class="age">'+e(g[0])+' <small>'+e(t.age)+'</small></div><h3>'+e(g[1])+'</h3><p>'+e(g[2])+'</p></article>').join("");
-  const team = founders.map((f,i)=>'<article class="card founder"><span class="monogram" aria-hidden="true">'+f.split(" ").map(w=>w[0]).join("")+'</span><h3>'+e(f)+'</h3><span class="role">'+e(t.roles[i])+'</span><p>'+e(t.bios[i])+'</p></article>').join("");
+  const team = founders.map((f,i)=>'<article class="card founder"><img class="founder-portrait" src="/assets/'+portraits[i]+'" width="94" height="150" loading="lazy" decoding="async" alt=""><h3>'+e(f)+'</h3><span class="role">'+e(t.roles[i])+'</span><p>'+e(t.bios[i])+'</p></article>').join("");
   return `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><meta name="description" content="${e(t.description)}"><title>${e(club.name)} | ${e(t.footer)}</title><link rel="icon" type="image/webp" href="/assets/sando-logo.webp"><link rel="stylesheet" href="/assets/style.css">${Object.entries(languages).map(([code,l])=>'<link rel="alternate" hreflang="'+code+'" href="'+l.path+'">').join("")}</head>
 <body><a class="skip" href="#main">${e(t.skip)}</a>
@@ -27,7 +28,7 @@ function render(lang){
 }
 await rm(out,{recursive:true,force:true});
 await mkdir(new URL("assets/",out),{recursive:true});
-await copyFile(new URL("../assets/sando-logo.webp",import.meta.url),new URL("assets/sando-logo.webp",out));
+for(const asset of ["sando-logo.webp",...portraits]) await copyFile(new URL("../assets/"+asset,import.meta.url),new URL("assets/"+asset,out));
 await copyFile(new URL("../src/style.css",import.meta.url),new URL("assets/style.css",out));
 await copyFile(new URL("../src/site.js",import.meta.url),new URL("assets/site.js",out));
 for(const [lang,l] of Object.entries(languages)){
