@@ -1,0 +1,36 @@
+import { mkdir, readFile, writeFile, copyFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { club, languages, founders, copy } from "../src/content.mjs";
+const out = new URL("../dist/", import.meta.url);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ids = ["club","training","founders","contact"];
+const kanji = ["改善","絆","匠"];
+const logo = '<img src="/assets/sando-logo.webp" width="800" height="800" alt="Karate Club Sandō – Kaizen, Kizuna, Takumi">';
+function render(lang){
+  const t = copy[lang], e = esc;
+  const nav = t.nav.map((n,i)=>'<a href="#'+ids[i]+'">'+e(n)+'</a>').join("");
+  const langs = Object.entries(languages).map(([code,l])=>'<a href="'+l.path+'" lang="'+code+'" hreflang="'+code+'" aria-label="'+e(l.name)+'"'+(code===lang?' aria-current="page"':'')+'>'+l.label+'</a>').join("");
+  const values = t.values.map((v,i)=>'<article class="value"><span class="kanji" lang="ja" aria-hidden="true">'+kanji[i]+'</span><div><h3>'+e(v[0])+'</h3><strong>'+e(v[1])+'</strong><p>'+e(v[2])+'</p></div></article>').join("");
+  const groups = t.groups.map(g=>'<article class="card"><div class="age">'+e(g[0])+' <small>'+e(t.age)+'</small></div><h3>'+e(g[1])+'</h3><p>'+e(g[2])+'</p></article>').join("");
+  const team = founders.map((f,i)=>'<article class="card founder"><span class="monogram" aria-hidden="true">'+f.split(" ").map(w=>w[0]).join("")+'</span><h3>'+e(f)+'</h3><span class="role">'+e(t.roles[i])+'</span><p>'+e(t.bios[i])+'</p></article>').join("");
+  return `<!doctype html>
+<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><meta name="description" content="${e(t.description)}"><title>${e(club.name)} | ${e(t.footer)}</title><link rel="icon" type="image/webp" href="/assets/sando-logo.webp"><link rel="stylesheet" href="/assets/style.css">${Object.entries(languages).map(([code,l])=>'<link rel="alternate" hreflang="'+code+'" href="'+l.path+'">').join("")}</head>
+<body><a class="skip" href="#main">${e(t.skip)}</a>
+<header class="header"><div class="wrap header-inner"><a class="brand" href="${languages[lang].path}">${logo}<span><strong>${e(club.name)}</strong><small>KAIZEN · KIZUNA · TAKUMI</small></span></a><nav class="nav" aria-label="${e(t.menu)}">${nav}</nav><nav class="languages" aria-label="Languages">${langs}</nav><details class="mobile-nav"><summary>${e(t.menu)} ☰</summary><nav aria-label="${e(t.menu)}">${nav}</nav></details></div></header>
+<main id="main">
+<section class="hero wrap"><div><p class="eyebrow">${e(club.name)}</p><h1>${e(t.hero[0])}<span>${e(t.hero[1])}</span></h1><p class="lead">${e(t.intro)}</p><div class="actions"><a class="button" href="#training">${e(t.cta)} <span aria-hidden="true">→</span></a><a class="button secondary" href="#contact">${e(t.contactCta)}</a></div><p class="note">${e(t.heroNote)}</p></div><div class="hero-visual">${logo.replace("<img","<img class=\"hero-logo\" fetchpriority=\"high\"")}</div></section>
+<section class="section values" id="club"><div class="wrap"><h2>${e(t.philosophy)}</h2><div class="grid">${values}</div></div></section>
+<section class="wrap section" id="training"><h2>${e(t.training)}</h2><p class="intro">${e(t.trainingIntro)}</p><div class="grid">${groups}</div><div class="schedule"><div><h3>${e(t.schedule)}</h3><p>${e(t.pending)}</p></div><a href="#contact">${e(t.contactCta)} →</a></div></section>
+<section class="section team" id="founders"><div class="wrap"><h2>${e(t.team)}</h2><p class="intro">${e(t.teamIntro)}</p><div class="grid">${team}</div></div></section>
+<section class="section contact" id="contact"><div class="wrap"><div><h2>${e(t.contact)}</h2><p class="intro">${e(t.contactIntro)}</p></div><div><a class="button" href="tel:${club.tel}">${e(t.call)} ↗</a><a class="phone" href="tel:${club.tel}">${e(club.phone)}</a></div></div></section>
+</main><footer class="footer"><div class="wrap"><strong>${e(club.name)}</strong><span>KAIZEN · KIZUNA · TAKUMI</span><span>${e(t.footer)} · ${e(club.domain)}</span></div></footer><script src="/assets/site.js" defer></script></body></html>`;
+}
+await rm(out,{recursive:true,force:true});
+await mkdir(new URL("assets/",out),{recursive:true});
+await copyFile(new URL("../assets/sando-logo.webp",import.meta.url),new URL("assets/sando-logo.webp",out));
+await copyFile(new URL("../src/style.css",import.meta.url),new URL("assets/style.css",out));
+await copyFile(new URL("../src/site.js",import.meta.url),new URL("assets/site.js",out));
+for(const [lang,l] of Object.entries(languages)){
+  const dir=new URL("."+l.path,out);await mkdir(dir,{recursive:true});await writeFile(new URL("index.html",dir),render(lang));
+}
+console.log("Built 4 localized pages in dist/");
