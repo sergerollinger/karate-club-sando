@@ -2,9 +2,9 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
-## V1.1
+## V1.2 — Registration workflow (activation pending)
 
-A dependency-free, responsive static website in French (default), Luxembourgish, German and English. It uses the approved black-and-gold club emblem, the Kaizen / Kizuna / Takumi values, training groups (4–12, 13–17, adults), founder profiles and the confirmed phone number +352 691 550 333. Training locations, schedules, fees and membership registration are not yet confirmed; enquiries use the real phone link. There is no database, tracking, cookie, or personal-data collection form in this version.
+A dependency-free, responsive static website in French (default), Luxembourgish, German and English. It uses the approved black-and-gold club emblem, the Kaizen / Kizuna / Takumi values, training groups (4–12, 13–17, adults), founder profiles and the confirmed phone number +352 691 550 333. Training locations, schedules, fees and membership registration are not yet confirmed; enquiries use the real phone link. There is no analytics or marketing tracking. V1.2 adds a separate Supabase project and a minimal request form; public submissions are disabled until registration is activated.
 
 V1.1 adds three distinct training programme cards, illustrative images from the club presentation, a launch schedule, karate fundamentals, FAQs and telephone-based trial enquiries. At launch teenagers (13–17) and adults (18+) share the same training slot; two coaches are planned on site. Separate sessions can follow when participation is sufficient. The children’s programme (4–12) remains distinct. Days, times, venues and fees are intentionally marked as unconfirmed.
 
@@ -28,8 +28,17 @@ Import the repository into Vercel as a new project. Use the Other framework pres
 - `scripts/build.mjs`: generates static pages; French /, Luxembourgish /lu/, German /de/, English /en/.
 - `assets/sando-logo.webp`: optimized copy of the approved black-and-gold emblem from the club's design work.
 
-Founder names, roles and short biographies follow the club presentation mockup. Review them before public launch; the black-and-white founder portraits are cropped from the provided club presentation mockup. Training images are illustrative crops from the same mockup. Replace them with high-resolution original photographs when available. The website intentionally does not claim a confirmed dojo address or timetable, or submit registration requests.
+Founder names, roles and short biographies follow the club presentation mockup. Review them before public launch; the black-and-white founder portraits are cropped from the provided club presentation mockup. Training images are illustrative crops from the same mockup. Replace them with high-resolution original photographs when available. The website intentionally does not claim a confirmed dojo address or timetable, or accept registration requests until activated.
 
-## Next release (V1.2)
+## V1.2 activation checklist
 
-Confirm venues, schedules, membership fees; add club contact/legal/privacy details appropriate to the final club structure. Then implement secure trial and membership requests, consent and administration using a dedicated Supabase project.
+- Dedicated Supabase project `karate-club-sando` in Rollinger Academy (Frankfurt). Public browser key only; no server secrets in Git.
+- SQL schema and RLS documented in `database/sando_v12.sql` (already applied in the dedicated project).
+- `/admin/`: French-language review interface, password login via Supabase Auth; authorized admin UUIDs are managed in `public.sando_admins`. No account self-registration is offered by the site.
+- Create administrator account(s) in Supabase Auth, then explicitly authorize the verified user UUID in `sando_admins`. Test administrator access and denied non-admin access.
+- Confirm collection fields, privacy notice/retention, and spam protection before enabling public requests via `sando_settings.registration_open`.
+- Statuses: pending, contacted, approved and declined. Approval is manual and is not final membership, payment or an automatic email. Confirmation email delivery is not configured.
+
+## Next release (V1.3)
+
+Confirm venues, schedules, membership fees; add club contact/legal/privacy details appropriate to the final club structure. Then implement approved membership records, email notifications and payments when details are confirmed.

@@ -3,6 +3,7 @@ import {test} from "node:test";
 import {readFile} from "node:fs/promises";
 import {copy,languages,founders,club} from "../src/content.mjs";
 import {marketing} from "../src/marketing.mjs";
+import {registration} from "../src/registration.mjs";
 await import("./build.mjs");
 for (const [lang,l] of Object.entries(languages)) test("Localized page "+lang,async()=>{
   const text=await readFile(new URL("../dist"+l.path+"index.html",import.meta.url),"utf8");
@@ -26,6 +27,12 @@ for (const [lang,l] of Object.entries(languages)) test("Localized page "+lang,as
   assert.ok(text.includes(m.trialCall));
   assert.equal((text.match(/class="faq-item"/g)||[]).length,m.faq.length);
   for(const name of ["training-children","training-teenagers","training-adults"]) assert.ok(text.includes('src="/assets/'+name+'.webp"'));
+  assert.ok(text.includes('id="request-form"'));
+  assert.ok(text.includes('<fieldset disabled>'));
+  assert.ok(text.includes(registration[lang].heading));
+  assert.ok(text.includes('name="adult_contact"'));
+  assert.ok(text.includes('name="contact_consent"'));
+  assert.ok(text.includes('href="/admin/"'));
   assert.ok(!text.includes("undefined"));
 });
 test("All translations have matching keys",()=>{
@@ -35,3 +42,5 @@ test("All translations have matching keys",()=>{
 test("Assets exist",async()=>{for(const p of ["style.css","site.js","sando-logo.webp","serge-rollinger.webp","carole-hoffmann.webp","luca-tomasi.webp","training-children.webp","training-teenagers.webp","training-adults.webp"])assert.ok((await readFile(new URL("../dist/assets/"+p,import.meta.url))).length>0);});
 
 test("V1.1 translations are complete",()=>{const keys=Object.keys(marketing.en).sort();for(const m of Object.values(marketing)){assert.deepEqual(Object.keys(m).sort(),keys);assert.equal(m.groupText.length,3);assert.equal(m.groupFocus.length,3);assert.equal(m.method.length,3);assert.equal(m.faq.length,6);}});
+
+test("V1.2 localized forms and admin assets",async()=>{const keys=Object.keys(registration.en).sort();for(const r of Object.values(registration))assert.deepEqual(Object.keys(r).sort(),keys);for(const p of ["request.js","admin.js","supabase-public.js"])assert.ok((await readFile(new URL("../dist/assets/"+p,import.meta.url))).length>0);const a=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(a.includes("noindex,nofollow"));assert.ok(a.includes('id="admin-panel" hidden'));});
