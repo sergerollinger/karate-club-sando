@@ -2,6 +2,12 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.4.1 — Invitation onboarding
+
+Membership approval creates a pending invitation queue entry. The administrator verifies the recipient/relationship and authorizes sending in Invitations or uses Accepter et inviter in the application card when email is enabled; existing verified accounts are reused, new accounts receive a Supabase Auth invite. Existing families are not queued or emailed retroactively. Portal supports password creation from Auth invitation links and password recovery. The server-side Edge Function `sando-onboarding` validates caller JWTs with Supabase Auth and checks the administrator allowlist; service credentials never leave its environment. A confirmed invitee is linked by exact Auth user ID upon activation; revoked links are not restored automatically. Relationship editing is available under Accès familles.
+
+Before sending: configure custom SMTP in the project Auth settings and add `https://karate-club-sando.vercel.app/portal/` as an allowed redirect URL. Test invitation and recovery with a verified test recipient, then enable `sando_settings.email_onboarding_open`. The mail gate starts closed. No general approval notification email or custom branded sender is configured yet. SQL: `database/sando_v141.sql`.
+
 ## V1.4 — Personal member and family portal
 
 Private portal at /portal/ (FR), /portal/lu/, /portal/de/, /portal/en/. An existing Supabase Auth user requests access after sign-in; the administrator verifies their identity and relationship, then grants explicit links to each account/member pair. One parent may have multiple links and a member may have multiple authorized guardians. No automatic link by email. Administrators can revoke/restore access. The portal displays only linked member summaries, membership numbers, statuses, registered age groups, grade history and licence numbers. Original applications remain admin-only. No self-service signup, invitations or email delivery yet; provision logins manually in Supabase Auth. SQL: `database/sando_v14.sql`.

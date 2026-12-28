@@ -1,3 +1,4 @@
+import {initOnboarding} from "./onboarding-admin.js";
 import {initFamilyAdmin} from "./family-admin.js";
 import {initMembers,memberNumber} from "./members.js";
 import {api} from "./supabase-public.js";
@@ -11,7 +12,8 @@ const membersView=document.querySelector("#members-view"),requestsView=document.
 const members=initMembers({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
 const familyView=document.querySelector("#family-view"),familyTab=document.querySelector("#show-family");
 const family=initFamilyAdmin({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
-function showTab(which){for(const [key,view,tab] of [["members",membersView,membersTab],["requests",requestsView,requestsTab],["family",familyView,familyTab]]){const active=key===which;view.hidden=!active;tab.setAttribute("aria-pressed",String(active));tab.classList.toggle("secondary",!active);}}
+const onboardingView=document.querySelector("#onboarding-view"),onboardingTab=document.querySelector("#show-onboarding");const onboarding=initOnboarding({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});onboardingTab.addEventListener("click",()=>showTab("onboarding"));
+function showTab(which){for(const [key,view,tab] of [["members",membersView,membersTab],["requests",requestsView,requestsTab],["family",familyView,familyTab],["onboarding",onboardingView,onboardingTab]]){const active=key===which;view.hidden=!active;tab.setAttribute("aria-pressed",String(active));tab.classList.toggle("secondary",!active);}}
 familyTab.addEventListener("click",()=>showTab("family"));
 membersTab.addEventListener("click",()=>showTab("members"));requestsTab.addEventListener("click",()=>showTab("requests"));
 
@@ -19,7 +21,7 @@ const labels={pending:"En attente",contacted:"Contacté",approved:"Accepté",dec
 const kind={trial:"Essai",membership:"Adhésion"};
 function setMessage(text){info.textContent=text}
 function signOut(message="Déconnecté."){
-  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();members.clear();family.clear();showTab("members");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
+  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();members.clear();family.clear();onboarding.clear();showTab("members");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
 }
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
 function render(){
@@ -39,13 +41,28 @@ function render(){
         try{const updated=await api("/rest/v1/sando_requests?id=eq."+encodeURIComponent(r.id)+"&select=id,status",{token,method:"PATCH",body:{status:next},prefer:"return=representation"});if(token!==active)return;if(updated?.length!==1)throw Error();setMessage("Statut mis à jour.");await load();}
         catch(e){if(token!==active)return;if(e.status===401)signOut("Session expirée. Reconnectez-vous.");else{setMessage("Modification impossible.");render()}}
       });actions.append(b);
-    }card.append(actions);list.append(card);
+    }card.append(actions);
+    if(r.kind==="membership"&&r.status!=="approved"&&onboarding.isEmailEnabled()){
+      const form=el("form",undefined,"relationship-form invite-approval");form.method="post";const label=el("label","Relation"),select=el("select");
+      for(const [v,t] of [["self","Personnel"],["guardian","Parent / représentant légal"]]){const opt=el("option",t);opt.value=v;opt.disabled=v==="self"&&r.age_group!=="18+";select.append(opt);}select.value=r.age_group==="18+"?"self":"guardian";label.append(select);
+      const verify=el("label",undefined,"check-label"),check=el("input");check.type="checkbox";check.required=true;verify.append(check,el("span","J’ai vérifié le contact et son droit d’accès."));
+      const b=el("button","Accepter et inviter","button");b.type="submit";form.append(label,verify,b);
+      form.addEventListener("submit",async e=>{e.preventDefault();if(!token||!check.checked||!form.reportValidity())return;const active=token;b.disabled=true;let approved=false;try{
+        const changed=await api("/rest/v1/sando_requests?id=eq."+encodeURIComponent(r.id)+"&select=id,status",{token:active,method:"PATCH",body:{status:"approved"},prefer:"return=representation"});if(token!==active)return;if(changed?.length!==1)throw Error();approved=true;
+        const profiles=await api("/rest/v1/sando_members?select=id&request_id=eq."+encodeURIComponent(r.id),{token:active});if(token!==active)return;if(profiles?.length!==1)throw Error();
+        const response=await api("/functions/v1/sando-onboarding",{token:active,method:"POST",body:{action:"invite",member_id:profiles[0].id,relationship:select.value,verified:true}});if(token!==active)return;
+        setMessage(response?.status==="linked"?"Adhésion acceptée, compte existant associé.":response?.status==="invited"?"Adhésion acceptée, invitation envoyée au service de messagerie.":"Adhésion acceptée. Vérification du compte requise.");
+      }catch(e){if(token!==active)return;if(e.status===401){signOut("Session expirée.");return;}setMessage(approved?"Adhésion acceptée. Invitation non confirmée — consultez Invitations.":"Approbation non confirmée. Actualisez.");}
+      finally{if(token===active){b.disabled=false;await load().catch(()=>{});}}});
+      card.append(form);
+    }
+    list.append(card);
   }
 }
 async function load(){
   const active=token;if(!active)return;
   const data=await api("/rest/v1/sando_requests?select=id,created_at,kind,age_group,contact_name,email,phone,language,status,athlete_first_name,athlete_last_name,birth_date,street,postal_code,city,country,experience,belt,previous_club,sando_members(member_number)&order=created_at.desc&limit=200",{token});
-  if(token!==active)return;rows=Array.isArray(data)?data:[];render();await Promise.all([members.load(),family.load()]);
+  if(token!==active)return;rows=Array.isArray(data)?data:[];await Promise.all([members.load(),family.load(),onboarding.load()]);if(token===active)render();
 }
 login.addEventListener("submit",async e=>{
   e.preventDefault();const attempt=++generation;const button=login.querySelector("button");button.disabled=true;setMessage("Connexion…");

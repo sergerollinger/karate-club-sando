@@ -4,9 +4,13 @@ import {memberNumber} from "./members.js";
 const t=portalCopy[document.documentElement.lang]||portalCopy.fr;
 const login=document.querySelector("#portal-login"),credentials=document.querySelector("#portal-credentials"),panel=document.querySelector("#portal-panel"),message=document.querySelector("#portal-message"),account=document.querySelector("#portal-account"),access=document.querySelector("#portal-access"),accessMessage=document.querySelector("#portal-access-message"),request=document.querySelector("#portal-request"),list=document.querySelector("#portal-members");
 let token=null,userId=null,timer=null,generation=0;
+const recovery=document.querySelector("#portal-recovery"),recoveryFields=document.querySelector("#recovery-fields"),passwordForm=document.querySelector("#portal-password"),passwordFields=document.querySelector("#password-fields");
+let passwordToken=null;
+const redirect="https://karate-club-sando.vercel.app/portal/";
+
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const one=r=>Array.isArray(r)?r[0]:r;
-function signOut(text=t.signedOut){generation++;token=null;userId=null;clearTimeout(timer);login.reset();list.replaceChildren();account.textContent="";accessMessage.textContent="";access.hidden=true;panel.hidden=true;login.hidden=false;message.textContent=text;}
+function signOut(text=t.signedOut){generation++;token=null;userId=null;passwordToken=null;clearTimeout(timer);recovery.reset();recovery.hidden=true;recoveryFields.disabled=true;passwordForm.reset();passwordForm.hidden=true;passwordFields.disabled=true;login.reset();list.replaceChildren();account.textContent="";accessMessage.textContent="";access.hidden=true;panel.hidden=true;login.hidden=false;message.textContent=text;}
 function render(links){
   list.replaceChildren();
   if(!links.length){list.append(el("p",t.noProfiles));return;}
@@ -44,7 +48,7 @@ login.addEventListener("submit",async e=>{
     if(!auth.access_token||!auth.user?.id)throw Error();
     if(attempt!==generation)return;
     token=auth.access_token;userId=auth.user.id;account.textContent=auth.user.email||"";login.reset();login.hidden=true;panel.hidden=false;message.textContent="";
-    timer=setTimeout(()=>signOut(t.expired),Math.max(1000,(Math.min(auth.expires_in||900,900)-10)*1000));await load();
+    timer=setTimeout(()=>signOut(t.expired),Math.max(1000,(Math.min(auth.expires_in||900,900)-10)*1000));await api("/functions/v1/sando-onboarding",{token,method:"POST",body:{action:"activate"}}).catch(()=>{});if(generation===attempt)await load();
   }catch{if(generation===attempt)signOut(t.loginFailed);}
   finally{button.disabled=false;}
 });
@@ -56,4 +60,25 @@ request.addEventListener("click",async()=>{
 });
 document.querySelector("#portal-refresh").addEventListener("click",async()=>{try{await load();}catch(e){if(e.status===401)signOut(t.expired);else{list.replaceChildren();message.textContent=t.error;}}});
 document.querySelector("#portal-logout").addEventListener("click",async()=>{const old=token;signOut();if(old)await api("/auth/v1/logout",{method:"POST",token:old}).catch(()=>{});});
-addEventListener("pagehide",()=>signOut());credentials.disabled=false;
+document.querySelector("#portal-forgot").addEventListener("click",()=>{login.hidden=true;recovery.hidden=false;recoveryFields.disabled=false;recovery.elements.email.value=login.elements.email.value;message.textContent="";});
+document.querySelector("#recovery-back").addEventListener("click",()=>{recovery.reset();recovery.hidden=true;recoveryFields.disabled=true;login.hidden=false;message.textContent="";});
+recovery.addEventListener("submit",async e=>{
+  e.preventDefault();if(recoveryFields.disabled||!recovery.reportValidity())return;const data=new FormData(recovery);recoveryFields.disabled=true;
+  try{const setting=await api("/rest/v1/sando_settings?select=email_onboarding_open&id=eq.true");if(setting?.[0]?.email_onboarding_open!==true){message.textContent=t.emailClosed;return;}await api("/auth/v1/recover?redirect_to="+encodeURIComponent(redirect),{method:"POST",body:{email:data.get("email")}}).catch(()=>{});message.textContent=t.resetSent;}
+  catch{message.textContent=t.error;}finally{recoveryFields.disabled=false;}
+});
+passwordForm.addEventListener("submit",async e=>{
+  e.preventDefault();const active=passwordToken;if(!active||passwordFields.disabled||!passwordForm.reportValidity())return;const d=new FormData(passwordForm);passwordFields.disabled=true;
+  try{await api("/auth/v1/user",{token:active,method:"PUT",body:{password:d.get("password")}});await api("/functions/v1/sando-onboarding",{token:active,method:"POST",body:{action:"activate"}}).catch(()=>{});await api("/auth/v1/logout",{token:active,method:"POST"}).catch(()=>{});if(passwordToken===active)signOut(t.passwordSaved);}
+  catch{if(passwordToken===active){message.textContent=t.passwordError;passwordFields.disabled=false;}}
+});
+async function handleLink(){
+  const hash=new URLSearchParams(location.hash.slice(1));const supplied=hash.get("access_token"),type=hash.get("type");
+  if(!supplied&&!hash.has("error")&&!hash.has("error_code"))return;
+  history.replaceState(null,"",location.pathname+location.search);
+  if(!supplied||!["invite","recovery"].includes(type)){message.textContent=t.invalidLink;return;}
+  credentials.disabled=true;
+  try{const user=await api("/auth/v1/user",{token:supplied});if(!user?.id)throw Error();passwordToken=supplied;login.hidden=true;passwordForm.hidden=false;passwordFields.disabled=false;document.querySelector("#password-account").textContent=user.email||"";}
+  catch{message.textContent=t.invalidLink;}finally{credentials.disabled=false;}
+}
+addEventListener("pagehide",()=>signOut());credentials.disabled=false;handleLink();
