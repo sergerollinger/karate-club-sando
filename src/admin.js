@@ -14,6 +14,7 @@ function render(){
   if(!visible.length){list.append(el("p","Aucune demande dans cette catégorie."));return;}
   for(const r of visible){
     const card=el("article",undefined,"request-card");card.append(el("h3",r.contact_name),el("p",kind[r.kind]+" · "+r.age_group+" · "+new Date(r.created_at).toLocaleString("fr-LU"),"request-meta"));
+    if(r.kind==="membership"){const details=el("dl",undefined,"member-details");for(const [label,value] of [["Pratiquant",[r.athlete_first_name,r.athlete_last_name].filter(Boolean).join(" ")],["Date de naissance",r.birth_date],["Adresse",[r.street,r.postal_code,r.city,r.country].filter(Boolean).join(", ")],["Expérience",r.experience==="experienced"?"Expérimenté(e)":r.experience==="beginner"?"Débutant(e)":""],["Grade / ceinture",r.belt],["Ancien club",r.previous_club]]){if(value){details.append(el("dt",label),el("dd",value));}}card.append(details);}
     card.append(el("p",(r.email||"")+(r.email&&r.phone?" · ":"")+(r.phone||"")),el("p","Langue : "+r.language.toUpperCase()+" · "+labels[r.status]));
     const actions=el("div",undefined,"request-actions");for(const next of Object.keys(labels)){
       const b=el("button",labels[next],next==="approved"?"button":"button secondary");b.type="button";b.disabled=next===r.status;
@@ -29,7 +30,7 @@ function render(){
 }
 async function load(){
   const active=token;if(!active)return;
-  const data=await api("/rest/v1/sando_requests?select=id,created_at,kind,age_group,contact_name,email,phone,language,status&order=created_at.desc&limit=200",{token});
+  const data=await api("/rest/v1/sando_requests?select=id,created_at,kind,age_group,contact_name,email,phone,language,status,athlete_first_name,athlete_last_name,birth_date,street,postal_code,city,country,experience,belt,previous_club&order=created_at.desc&limit=200",{token});
   if(token!==active)return;rows=Array.isArray(data)?data:[];render();
 }
 login.addEventListener("submit",async e=>{

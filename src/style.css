@@ -17,3 +17,5 @@
 @media(max-width:740px){.request-layout{grid-template-columns:1fr;gap:24px}.request-box{padding:20px}.form-grid{grid-template-columns:1fr;gap:14px}.admin-toolbar{align-items:stretch}.admin-toolbar label{width:100%}}
 
 .admin-login fieldset{display:grid;gap:18px}
+
+#request-form>label{margin-bottom:18px}.request-box .membership-fields{margin:20px 0;padding-top:16px;border-top:1px solid var(--line)}.membership-fields legend{font-weight:700;font-size:18px;padding-right:10px}.member-details{display:grid;grid-template-columns:minmax(100px,160px) 1fr;gap:6px 12px;margin:12px 0}.member-details dt{font-weight:600}.member-details dd{margin:0;overflow-wrap:anywhere}

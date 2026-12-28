@@ -2,6 +2,10 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.2.1 — Full membership application
+
+Trial requests retain the minimal contact form. Membership applicants provide athlete first/last name, birth date, home address, adult contact email and phone, and karate experience; grade and previous club are optional. Age group is calculated from date of birth. Details are visible only to authorized admins. Collection remains closed until administrator access, privacy/retention and spam controls are ready. See `database/sando_v121.sql` for the additive schema. No medical, bank, ID or photo data is collected.
+
 ## V1.2 — Registration workflow (activation pending)
 
 A dependency-free, responsive static website in French (default), Luxembourgish, German and English. It uses the approved black-and-gold club emblem, the Kaizen / Kizuna / Takumi values, training groups (4–12, 13–17, adults), founder profiles and the confirmed phone number +352 691 550 333. Training locations, schedules, fees and membership registration are not yet confirmed; enquiries use the real phone link. There is no analytics or marketing tracking. V1.2 adds a separate Supabase project and a minimal request form; public submissions are disabled until registration is activated.

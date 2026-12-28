@@ -3,6 +3,7 @@ import {test} from "node:test";
 import {readFile} from "node:fs/promises";
 import {copy,languages,founders,club} from "../src/content.mjs";
 import {marketing} from "../src/marketing.mjs";
+import {ageGroupForDate} from "../src/registration-utils.js";
 import {registration} from "../src/registration.mjs";
 await import("./build.mjs");
 for (const [lang,l] of Object.entries(languages)) test("Localized page "+lang,async()=>{
@@ -44,3 +45,6 @@ test("Assets exist",async()=>{for(const p of ["style.css","site.js","sando-logo.
 test("V1.1 translations are complete",()=>{const keys=Object.keys(marketing.en).sort();for(const m of Object.values(marketing)){assert.deepEqual(Object.keys(m).sort(),keys);assert.equal(m.groupText.length,3);assert.equal(m.groupFocus.length,3);assert.equal(m.method.length,3);assert.equal(m.faq.length,6);}});
 
 test("V1.2 localized forms and admin assets",async()=>{const keys=Object.keys(registration.en).sort();for(const r of Object.values(registration))assert.deepEqual(Object.keys(r).sort(),keys);for(const p of ["request.js","admin.js","supabase-public.js"])assert.ok((await readFile(new URL("../dist/assets/"+p,import.meta.url))).length>0);const a=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(a.includes("noindex,nofollow"));assert.ok(a.includes('id="admin-panel" hidden'));});
+
+test("Membership form fields in all languages",async()=>{for(const l of Object.values(languages)){const html=await readFile(new URL("../dist"+l.path+"index.html",import.meta.url),"utf8");for(const name of ["athlete_first_name","athlete_last_name","birth_date","street","postal_code","city","country","experience","belt","previous_club"])assert.ok(html.includes('name="'+name+'"'));assert.ok(html.includes('id="membership-fields" class="membership-fields" disabled hidden'));}});
+test("Age group boundaries and invalid dates",()=>{const today=new Date(2026,11,28);for(const [dob,group] of [["2022-12-28","4-12"],["2022-12-29",null],["2013-12-28","13-17"],["2013-12-29","4-12"],["2008-12-28","18+"],["2008-12-29","13-17"],["2020-02-31",null],["2027-01-01",null]])assert.equal(ageGroupForDate(dob,today),group);});
