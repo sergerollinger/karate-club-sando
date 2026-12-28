@@ -77,8 +77,8 @@ test("V1.5 localized finance portal and admin assets",async()=>{
 import {localDate,filterSessions,countMarks,minutesValid} from "../src/trainer-utils.js";
 test("V1.6 trainer area locked until login",async()=>{
  const html=await readFile(new URL("../dist/trainer/index.html",import.meta.url),"utf8");
- assert.ok(html.includes('id="trainer-credentials" disabled'));assert.ok(html.includes('id="trainer-panel" hidden'));assert.ok(html.includes('id="trainer-access" class="request-box manual-entry" hidden'));assert.ok(html.includes('value="mixed"'));assert.ok(html.includes('noindex,nofollow'));
- const admin=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(admin.includes('href="/trainer/"'));
+ assert.ok(html.includes('id="admin-credentials" disabled'));assert.ok(html.includes('id="admin-panel" hidden'));assert.ok(html.includes('id="trainer-access" class="request-box manual-entry" hidden'));assert.ok(html.includes('value="mixed"'));assert.ok(html.includes('noindex,nofollow'));
+ const admin=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.equal(admin,html);assert.ok(admin.includes('id="show-training"'));assert.ok(admin.includes('id="overview-view"'));
  for(const f of ["trainer.js","trainer-utils.js"])assert.ok((await readFile(new URL("../dist/assets/"+f,import.meta.url))).length);
 });
 test("V1.6 Luxembourg time and attendance counts",()=>{
@@ -86,4 +86,12 @@ test("V1.6 Luxembourg time and attendance counts",()=>{
  assert.equal(minutesValid("18:45","20:00"),true);assert.equal(minutesValid("20:00","18:45"),false);
  assert.equal(filterSessions([{session_date:"2026-12-28",status:"planned"}],"today","2026-12-28").length,1);
  assert.deepEqual(countMarks([{attendance_status:null},{attendance_status:"present"},{attendance_status:"excused"}]),{unmarked:1,present:1,absent:0,excused:1});
+});
+
+import {allPages,matches,pageSlice,pageState} from "../src/admin-list.js";
+test("V1.6.1 pagination handles 625 records without truncation",async()=>{
+ const data=Array.from({length:625},(_,i)=>({id:i}));let calls=0;
+ const actual=await allPages("/rest/v1/test?select=id&order=id&limit=500",{fetcher:async path=>{calls++;const u=new URL(path,"https://test.invalid");const offset=Number(u.searchParams.get("offset")),limit=Number(u.searchParams.get("limit"));return data.slice(offset,offset+limit);}});
+ assert.deepEqual(actual,data);assert.equal(calls,4);const state=pageState();state.page=25;assert.equal(pageSlice(actual,state).items.length,25);state.page=99;assert.equal(pageSlice(actual,state).pages,25);assert.equal(state.page,25);
+ assert.equal(matches("emile 625","Émile","SANDO-00625"),true);assert.equal(matches("missing","Émile"),false);
 });

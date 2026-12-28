@@ -2,6 +2,10 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.6.1 — Unified administration
+
+One staff portal at /admin/ (legacy /trainer/ opens the same interface directly on training). Administrators see a dashboard and all six work areas; trainer-only accounts see only training. Existing RLS rules and Auth identities are unchanged. Collapsible compact records, search, filters, sorting and pagination limit visible rows, while data are fetched in stable 200-row batches to avoid the previous 200/500-record limits. Sections load on demand, and CSV export retains all matching rows rather than just the current page. No schema migration.
+
 ## V1.6 — Trainer portal and attendance
 
 Private French-language trainer area at /trainer/, accessible to existing club administrators and explicitly approved trainer Auth accounts. Create separate verified Auth accounts in Supabase before granting trainer access using the administrator-only access panel. Plan dated sessions (children, teenagers, adults or mixed), view only minimal active athlete roster information, mark present/absent/excused, correct attendance, and complete/cancel/reopen sessions. Unmarked athletes are not automatically absent. Sessions are internal and do not publish public times or locations. No trainers or sessions are seeded; no access to applications, contacts, finances or family records is granted by the trainer role. Apply database/sando_v16.sql once before deployment. Session list is limited to 500 latest sessions.

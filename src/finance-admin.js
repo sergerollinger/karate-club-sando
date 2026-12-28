@@ -1,3 +1,4 @@
+import {allPages,matches,pageState,paged,record} from "./admin-list.js";
 import {api} from "./supabase-public.js";
 import {ageGroupForDate} from "./registration-utils.js";
 import {memberNumber,csvCell} from "./members.js";
@@ -15,21 +16,20 @@ const choice=(name,items,value="")=>{const s=el("select");s.name=name;for(const 
 const button=(text,cls="button secondary")=>{const b=el("button",text,cls);b.type="submit";return b;};
 const formBlock=(title)=>{const box=el("details",undefined,"request-box finance-settings");box.append(el("summary",title));const form=el("form");form.method="post";const grid=el("div",undefined,"form-grid");form.append(grid);box.append(form);return {box,form,grid};};
 const memberName=m=>m?memberNumber(m.member_number)+" · "+m.portal_first_name+" "+m.portal_last_name:"Membre";
-const rangeText=rows=>rows.length===500?" · limite de 500 éléments chargés":"";
 export function initFinance({getToken,setMessage,onUnauthorized}){
- const root=document.querySelector("#finance-root");let plans=[],rules=[],members=[],accounts=[],charges=[],bank=null,query="",filter="all",opened=new Set();
- function clear(){plans=[];rules=[];members=[];accounts=[];charges=[];bank=null;query="";filter="all";opened.clear();root.replaceChildren();document.querySelector("#finance-print")?.remove();}
+ const root=document.querySelector("#finance-root");let plans=[],rules=[],members=[],accounts=[],charges=[],bank=null,memberById=new Map(),query="",filter="all",opened=new Set();const page=pageState();
+ function clear(){plans=[];rules=[];members=[];accounts=[];charges=[];bank=null;memberById.clear();query="";filter="all";opened.clear();page.page=1;root.replaceChildren();document.querySelector("#finance-print")?.remove();}
  async function load(){
    const active=getToken();if(!active)return;
    const data=await Promise.all([
-    api("/rest/v1/sando_fee_plans?select=*&order=created_at.desc&limit=500",{token:active}),
-    api("/rest/v1/sando_discount_rules?select=*&order=created_at.desc&limit=500",{token:active}),
-    api("/rest/v1/sando_members?select=id,member_number,portal_first_name,portal_last_name,portal_group,membership_status,sando_requests!sando_members_request_id_fkey(birth_date)&order=member_number.asc&limit=500",{token:active}),
-    api("/rest/v1/sando_portal_accounts?select=user_id,email,sando_portal_links(member_id,relationship,enabled)&limit=500",{token:active}),
-    api("/rest/v1/sando_fee_charges?select=id,charge_number,member_id,fee_name,period,due_on,base_cents,discount_cents,discount_name,total_cents,voided,sando_fee_payments(id,amount_cents,paid_on,reversal_of)&order=charge_number.desc&limit=500",{token:active}),
+    allPages("/rest/v1/sando_fee_plans?select=*&order=created_at.desc,id.desc&limit=500",{token:active}),
+    allPages("/rest/v1/sando_discount_rules?select=*&order=created_at.desc,id.desc&limit=500",{token:active}),
+    allPages("/rest/v1/sando_members?select=id,member_number,portal_first_name,portal_last_name,portal_group,membership_status,sando_requests!sando_members_request_id_fkey(birth_date)&order=member_number.asc&limit=500",{token:active}),
+    allPages("/rest/v1/sando_portal_accounts?select=user_id,email,sando_portal_links(member_id,relationship,enabled)&order=user_id&limit=500",{token:active}),
+    allPages("/rest/v1/sando_fee_charges?select=id,charge_number,member_id,fee_name,period,due_on,base_cents,discount_cents,discount_name,total_cents,voided,sando_fee_payments(id,amount_cents,paid_on,reversal_of)&order=charge_number.desc&limit=500",{token:active}),
     api("/rest/v1/sando_bank_config?select=payee,iban,bic&id=eq.true",{token:active})
    ]);
-   if(getToken()!==active)return;[plans,rules,members,accounts,charges]=data.slice(0,5).map(x=>Array.isArray(x)?x:[]);bank=data[5]?.[0]||null;render();
+   if(getToken()!==active)return;[plans,rules,members,accounts,charges]=data.slice(0,5).map(x=>Array.isArray(x)?x:[]);bank=data[5]?.[0]||null;memberById=new Map(members.map(m=>[m.id,m]));render();
  }
  async function mutate(path,method,body,b,success){
    const active=getToken();if(!active||b.disabled)return;b.disabled=true;
@@ -59,6 +59,7 @@ export function initFinance({getToken,setMessage,onUnauthorized}){
  function issueForm(){
    const {box,form,grid}=formBlock("+ Émettre une demande de paiement");toggleState(box,"issue");const activeMembers=members.filter(m=>m.membership_status==="active");
    const member=choice("member", [["","Choisir un membre"],...activeMembers.map(m=>[m.id,memberName(m)])]);member.required=true;
+   const memberSearch=field("member_search","search","",false);memberSearch.placeholder="Nom ou numéro";memberSearch.oninput=()=>{const old=member.value;member.replaceChildren();for(const [v,l] of [["","Choisir un membre"],...activeMembers.filter(m=>m.id===old||matches(memberSearch.value,memberName(m))).map(m=>[m.id,memberName(m)])]){const opt=el("option",l);opt.value=v;member.append(opt);}member.value=old;};
    const plan=choice("plan",[["","Choisir un tarif"]]);plan.required=true;
    const discount=choice("discount",[["","Aucune remise"],...rules.filter(r=>r.enabled).map(r=>[r.id,r.name+" · "+euro(r.fixed_cents,lang)])]);const family=choice("family",[["","Choisir un compte familial"]]);
    const period=field("period");period.placeholder="Ex. 2027 / 2027-S1 / 2027-01";period.maxLength=40;
@@ -73,11 +74,11 @@ export function initFinance({getToken,setMessage,onUnauthorized}){
     options(family,[["","Choisir un compte familial"],...eligible.map(a=>[a.user_id,a.email])]);family.disabled=!r;family.required=!!r;if(!r)family.value="";
     preview.textContent=p?euro(p.amount_cents,lang)+(r?" − "+euro(discountPreview(p.amount_cents,r.fixed_cents),lang)+" = "+euro(p.amount_cents-discountPreview(p.amount_cents,r.fixed_cents),lang):""):"Choisissez un membre et un tarif.";
    }
-   [member,plan,discount].forEach(x=>x.addEventListener("change",sync));grid.append(pair("Membre",member),pair("Tarif",plan),pair("Période",period),pair("Échéance",due),pair("Remise familiale",discount),pair("Compte familial vérifié",family));const b=button("Émettre la demande","button");form.append(preview,b);sync();
+   [member,plan,discount].forEach(x=>x.addEventListener("change",sync));grid.append(pair("Rechercher un membre",memberSearch),pair("Membre",member),pair("Tarif",plan),pair("Période",period),pair("Échéance",due),pair("Remise familiale",discount),pair("Compte familial vérifié",family));const b=button("Émettre la demande","button");form.append(preview,b);sync();
    form.addEventListener("submit",e=>{e.preventDefault();if(!form.reportValidity()||!member.value||!plan.value||!period.value.trim()||!confirm("Émettre cette demande de paiement réelle ?"))return;mutate("/rest/v1/sando_fee_charges","POST",{member_id:member.value,plan_id:plan.value,discount_id:discount.value||null,family_account_id:discount.value?family.value:null,period:period.value.trim(),due_on:due.value||null},b,"Demande émise.");});return box;
  }
  function ledgerCard(c){
-   const m=members.find(x=>x.id===c.member_id),card=chargeCard(c,t,lang,bank,memberName(m));
+   const m=memberById.get(c.member_id),card=chargeCard(c,t,lang,bank,memberName(m));
    if(c.voided)return card;
    const due=outstanding(c);if(due>0){
      const f=el("form",undefined,"fee-transfer-form");f.method="post";const amount=field("amount","number","");amount.min=".01";amount.max=(due/100).toFixed(2);amount.step=".01";const date=field("paid_on","date",today());const b=button("Enregistrer le virement");f.append(pair("Montant reçu (EUR)",amount),pair("Date du virement",date),b);
@@ -88,16 +89,17 @@ export function initFinance({getToken,setMessage,onUnauthorized}){
    if(amountPaid(c)===0){const cancel=el("button","Annuler la demande","button secondary");cancel.type="button";cancel.addEventListener("click",()=>{if(confirm("Annuler cette demande sans supprimer son historique ?"))mutate("/rest/v1/sando_fee_charges?id=eq."+encodeURIComponent(c.id),"PATCH",{voided:true},cancel,"Demande annulée.");});card.append(cancel);}
    return card;
  }
- function filtered(){const q=query.trim().toLowerCase();return charges.filter(c=>(filter==="all"||feeStatus(c)===filter)&&(!q||[feeNumber(c.charge_number),c.fee_name,c.period,memberName(members.find(m=>m.id===c.member_id))].join(" ").toLowerCase().includes(q)));}
+ function filtered(){const q=query.trim().toLowerCase();return charges.filter(c=>(filter==="all"||feeStatus(c)===filter)&&matches(q,feeNumber(c.charge_number),c.fee_name,c.period,memberName(memberById.get(c.member_id))));}
  function render(){
     root.replaceChildren();root.append(metrics(charges,t,lang));
-    const settings=el("section",undefined,"finance-config");settings.append(el("h3","Tarifs"),el("p","Les changements ne modifient pas les demandes déjà émises.","form-hint"),planForm(null),...plans.map(planForm),el("h3","Remises familiales"),el("p","Une remise est appliquée uniquement sur une demande de cotisation, via un compte familial vérifié et des membres actifs liés.","form-hint"),discountForm(null),...rules.map(discountForm),bankForm());root.append(settings,issueForm(),el("h3","Demandes et virements"));
+    const settings=el("details",undefined,"finance-config admin-action-box");settings.append(el("summary","Paramètres · tarifs, remises et coordonnées bancaires"),el("h3","Tarifs"),el("p","Les changements ne modifient pas les demandes déjà émises.","form-hint"),planForm(null),...plans.map(planForm),el("h3","Remises familiales"),el("p","Une remise est appliquée uniquement sur une demande de cotisation, via un compte familial vérifié et des membres actifs liés.","form-hint"),discountForm(null),...rules.map(discountForm),bankForm());root.append(settings,issueForm(),el("h3","Demandes et virements"));
     const toolbar=el("div",undefined,"admin-toolbar"),search=field("search","search",query,false);search.placeholder="Nom, référence, période…";const status=choice("status",[["all","Tous"],["pending",t.pending],["partial",t.partial],["paid",t.paid],["voided",t.voided]],filter);
     const exportButton=el("button","Exporter CSV (Excel)","button secondary");exportButton.type="button";toolbar.append(pair("Rechercher",search),pair("Statut",status),exportButton);root.append(toolbar);
     const list=el("div"),caption=el("p",undefined,"form-hint");root.append(caption,list);
-    function draw(){list.replaceChildren();const visible=filtered();caption.textContent=visible.length+" / "+charges.length+" demandes"+rangeText(charges);if(!visible.length)list.append(el("p",t.noFees));for(const c of visible)list.append(ledgerCard(c));}
-    search.addEventListener("input",()=>{query=search.value;draw();});status.addEventListener("change",()=>{filter=status.value;draw();});draw();
-    exportButton.addEventListener("click",()=>{if(!getToken())return;const rows=filtered().map(c=>[feeNumber(c.charge_number),memberName(members.find(m=>m.id===c.member_id)),c.fee_name,c.period,c.due_on,(c.base_cents/100).toFixed(2),(c.discount_cents/100).toFixed(2),(c.total_cents/100).toFixed(2),(amountPaid(c)/100).toFixed(2),(outstanding(c)/100).toFixed(2),t[feeStatus(c)]]);const csv="\uFEFF"+[["Référence","Membre","Tarif","Période","Échéance","Base EUR","Remise EUR","Total EUR","Reçu EUR","Solde EUR","Statut"],...rows].map(r=>r.map(csvCell).join(";")).join("\r\n");const href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=href;a.download="sando-cotisations.csv";a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);});
+    function draw(){list.replaceChildren();const visible=filtered();caption.textContent=visible.length+" / "+charges.length+" demandes";paged(list,visible,page,c=>record([["Membre",memberName(memberById.get(c.member_id))],["Cotisation",c.fee_name+" · "+c.period],["Total",euro(c.total_cents,lang)],["Solde",euro(outstanding(c),lang)],["Statut",t[feeStatus(c)],feeStatus(c)==="paid"?"state-good":feeStatus(c)==="voided"?"state-muted":"state-warn"]],ledgerCard(c),"finance"),draw,t.noFees);}
+    search.addEventListener("input",()=>{query=search.value;page.page=1;draw();});status.addEventListener("change",()=>{filter=status.value;page.page=1;draw();});draw();
+    exportButton.addEventListener("click",()=>{if(!getToken())return;const rows=filtered().map(c=>[feeNumber(c.charge_number),memberName(memberById.get(c.member_id)),c.fee_name,c.period,c.due_on,(c.base_cents/100).toFixed(2),(c.discount_cents/100).toFixed(2),(c.total_cents/100).toFixed(2),(amountPaid(c)/100).toFixed(2),(outstanding(c)/100).toFixed(2),t[feeStatus(c)]]);const csv="\uFEFF"+[["Référence","Membre","Tarif","Période","Échéance","Base EUR","Remise EUR","Total EUR","Reçu EUR","Solde EUR","Statut"],...rows].map(r=>r.map(csvCell).join(";")).join("\r\n");const href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=href;a.download="sando-cotisations.csv";a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);});
  }
  return {load,clear};
 }
+

@@ -1,2 +1,2 @@
-{"name":"karate-club-sando","version":"1.6.0","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test scripts/test.mjs","dev":"node scripts/serve.mjs"}}
+{"name":"karate-club-sando","version":"1.6.1","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test scripts/test.mjs","dev":"node scripts/serve.mjs"}}
 
