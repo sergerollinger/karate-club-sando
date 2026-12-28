@@ -62,7 +62,7 @@ test("Onboarding controls and password flows exist",async()=>{for(const lang of 
 import {parseCents,discountPreview,feeTotals,feeStatus,validIban,feeNumber} from "../src/finance-utils.js";
 import {financeCopy} from "../src/finance-copy.js";
 test("Fee arithmetic, partial payment, reversal and cancellation",()=>{
- assert.equal(parseCents("123,45"),12345);assert.equal(parseCents("1.234"),null);assert.equal(parseCents("-1"),null);assert.equal(discountPreview(9999,1500),1500);
+ assert.equal(parseCents("123,45"),12345);assert.equal(parseCents("1.234"),null);assert.equal(parseCents("-1"),null);assert.equal(discountPreview(36000,5000),5000);assert.equal(discountPreview(45000,5000),5000);assert.equal(discountPreview(3000,5000),3000);
  const c={total_cents:10000,sando_fee_payments:[{amount_cents:2500}]};assert.equal(feeStatus(c),"partial");assert.deepEqual(feeTotals([c]),{total:10000,paid:2500,due:7500});
  c.sando_fee_payments.push({amount_cents:-2500});assert.equal(feeStatus(c),"pending");c.sando_fee_payments.push({amount_cents:10000});assert.equal(feeStatus(c),"paid");
  assert.deepEqual(feeTotals([{...c,voided:true}]),{total:0,paid:0,due:0});assert.equal(feeNumber(12),"SANDO-FEE-00012");

@@ -46,10 +46,10 @@ export function initFinance({getToken,setMessage,onUnauthorized}){
    const b=button("Enregistrer le tarif");form.append(b);form.addEventListener("submit",e=>{e.preventDefault();const cents=parseCents(amount.value);if(!cents||!form.reportValidity())return;mutate("/rest/v1/sando_fee_plans"+(p?"?id=eq."+encodeURIComponent(p.id):"")+"",p?"PATCH":"POST",{name:name.value.trim(),fee_kind:k.value,age_group:g.value,cycle:cycle.value,amount_cents:cents,enabled:state.value==="true"},b,"Tarif enregistré.");});return box;
  }
  function discountForm(d){
-   const {box,form,grid}=formBlock(d?d.name+" · "+(d.percent_bps/100)+" % · "+d.minimum_members+" membres"+(d.enabled?"":" · Inactif"):"+ Nouvelle remise familiale");toggleState(box,d?"rule-"+d.id:"new-rule");
-   const name=field("name","text",d?.name||"");name.maxLength=100;const min=field("minimum","number",d?.minimum_members||"");min.min="2";min.max="50";min.step="1";const percent=field("percent","number",d?(d.percent_bps/100).toFixed(2):"");percent.min="0.01";percent.max="100";percent.step=".01";
-   const state=choice("enabled",[["true","Actif"],["false","Inactif"]],String(d?.enabled??true));grid.append(pair("Nom",name),pair("Nombre minimum de membres actifs liés",min),pair("Remise en % par membre facturé",percent),pair("Statut",state));
-   const b=button("Enregistrer la remise");form.append(b);form.addEventListener("submit",e=>{e.preventDefault();const bps=parseCents(percent.value);if(!bps||bps>10000||!form.reportValidity())return;mutate("/rest/v1/sando_discount_rules"+(d?"?id=eq."+encodeURIComponent(d.id):""),d?"PATCH":"POST",{name:name.value.trim(),minimum_members:Number(min.value),percent_bps:bps,enabled:state.value==="true"},b,"Remise enregistrée.");});return box;
+   const {box,form,grid}=formBlock(d?d.name+" · "+euro(d.fixed_cents,lang)+" · "+d.minimum_members+" membres"+(d.enabled?"":" · Inactif"):"+ Nouvelle remise familiale");toggleState(box,d?"rule-"+d.id:"new-rule");
+   const name=field("name","text",d?.name||"");name.maxLength=100;const min=field("minimum","number",d?.minimum_members||"");min.min="2";min.max="50";min.step="1";const fixed=field("fixed","number",d?(d.fixed_cents/100).toFixed(2):"");fixed.min="0.01";fixed.max="100000";fixed.step=".01";
+   const state=choice("enabled",[["true","Actif"],["false","Inactif"]],String(d?.enabled??true));grid.append(pair("Nom",name),pair("Nombre minimum de membres actifs liés",min),pair("Remise fixe en EUR par membre facturé",fixed),pair("Statut",state));
+   const b=button("Enregistrer la remise");form.append(b);form.addEventListener("submit",e=>{e.preventDefault();const cents=parseCents(fixed.value);if(!cents||cents>10000000||!form.reportValidity())return;mutate("/rest/v1/sando_discount_rules"+(d?"?id=eq."+encodeURIComponent(d.id):""),d?"PATCH":"POST",{name:name.value.trim(),minimum_members:Number(min.value),fixed_cents:cents,enabled:state.value==="true"},b,"Remise enregistrée.");});return box;
  }
  function bankForm(){
    const {box,form,grid}=formBlock("Coordonnées de virement");toggleState(box,"bank");
@@ -60,7 +60,7 @@ export function initFinance({getToken,setMessage,onUnauthorized}){
    const {box,form,grid}=formBlock("+ Émettre une demande de paiement");toggleState(box,"issue");const activeMembers=members.filter(m=>m.membership_status==="active");
    const member=choice("member", [["","Choisir un membre"],...activeMembers.map(m=>[m.id,memberName(m)])]);member.required=true;
    const plan=choice("plan",[["","Choisir un tarif"]]);plan.required=true;
-   const discount=choice("discount",[["","Aucune remise"],...rules.filter(r=>r.enabled).map(r=>[r.id,r.name+" · "+(r.percent_bps/100)+" %"])]);const family=choice("family",[["","Choisir un compte familial"]]);
+   const discount=choice("discount",[["","Aucune remise"],...rules.filter(r=>r.enabled).map(r=>[r.id,r.name+" · "+euro(r.fixed_cents,lang)])]);const family=choice("family",[["","Choisir un compte familial"]]);
    const period=field("period");period.placeholder="Ex. 2027 / 2027-S1 / 2027-01";period.maxLength=40;
    const due=field("due","date","",false);const preview=el("p","Choisissez un membre et un tarif.","form-hint");
    function options(select,items){const old=select.value;select.replaceChildren();for(const [v,l] of items){const o=el("option",l);o.value=v;select.append(o);}if(items.some(x=>x[0]===old))select.value=old;}
@@ -71,7 +71,7 @@ export function initFinance({getToken,setMessage,onUnauthorized}){
     const r=rules.find(x=>x.id===discount.value);
     const eligible=accounts.filter(a=>{const links=(a.sando_portal_links||[]).filter(l=>l.enabled&&activeMembers.some(m=>m.id===l.member_id));return links.some(l=>l.member_id===member.value)&&(!r||links.length>=r.minimum_members);});
     options(family,[["","Choisir un compte familial"],...eligible.map(a=>[a.user_id,a.email])]);family.disabled=!r;family.required=!!r;if(!r)family.value="";
-    preview.textContent=p?euro(p.amount_cents,lang)+(r?" − "+euro(discountPreview(p.amount_cents,r.percent_bps),lang)+" = "+euro(p.amount_cents-discountPreview(p.amount_cents,r.percent_bps),lang):""):"Choisissez un membre et un tarif.";
+    preview.textContent=p?euro(p.amount_cents,lang)+(r?" − "+euro(discountPreview(p.amount_cents,r.fixed_cents),lang)+" = "+euro(p.amount_cents-discountPreview(p.amount_cents,r.fixed_cents),lang):""):"Choisissez un membre et un tarif.";
    }
    [member,plan,discount].forEach(x=>x.addEventListener("change",sync));grid.append(pair("Membre",member),pair("Tarif",plan),pair("Période",period),pair("Échéance",due),pair("Remise familiale",discount),pair("Compte familial vérifié",family));const b=button("Émettre la demande","button");form.append(preview,b);sync();
    form.addEventListener("submit",e=>{e.preventDefault();if(!form.reportValidity()||!member.value||!plan.value||!period.value.trim()||!confirm("Émettre cette demande de paiement réelle ?"))return;mutate("/rest/v1/sando_fee_charges","POST",{member_id:member.value,plan_id:plan.value,discount_id:discount.value||null,family_account_id:discount.value?family.value:null,period:period.value.trim(),due_on:due.value||null},b,"Demande émise.");});return box;
