@@ -40,3 +40,5 @@
 .admin-app #admin-status:not(:empty){position:sticky;top:0;z-index:6;border-radius:4px;padding:8px 12px;margin-bottom:14px}.admin-app .admin-sidebar{top:55px}
 
 .admin-sidebar #trial-count:not(:empty){margin-left:auto;border-radius:20px;padding:1px 8px;background:#d6b66e;color:#171717;font-size:12px}.trial-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.trial-invite{margin-top:16px;border-top:1px solid #e4e3df;padding-top:14px}.trial-invite .button{margin:4px 5px 4px 0}.trial-invite details{margin:12px 0}.trial-invite summary{cursor:pointer;font-weight:600}.trial-invite textarea{width:100%;padding:10px;font:inherit;border:1px solid #cbc9c3;border-radius:5px;resize:vertical}.admin-content .trial-metrics strong{font-size:23px}@media(max-width:680px){.admin-content .trial-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.trial-row{display:flex;align-items:flex-start;gap:12px}.trial-row>.admin-record{flex:1;min-width:0}.trial-send{flex:0 0 auto;margin-top:8px;white-space:nowrap}.trial-send:disabled{opacity:.65;cursor:default}@media(max-width:760px){.trial-row{display:block}.trial-send{margin:8px 0 12px;width:100%}}

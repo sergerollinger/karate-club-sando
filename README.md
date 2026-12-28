@@ -2,6 +2,12 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.6.3 — One-click trial invitations
+
+The Essais list has a direct **Inviter à adhérer** button. The Vercel Node.js endpoint checks the administrator's Supabase session and RLS permissions, retrieves the trial recipient from the database, and sends the localized membership link via authenticated SMTP. A database claim prevents concurrent or repeated sending; successful submission to SMTP records the date. Ambiguous SMTP outcomes remain locked for administrator investigation rather than risking a duplicate. The invitation does not create an account or member.
+
+Before enabling sending, apply `database/sando_v163.sql` once. In Vercel Project Settings → Environment Variables, set **SANDO_SMTP_PASSWORD** (the existing club mailbox password, as a sensitive Production variable). Defaults: `SANDO_SMTP_HOST=smtp.root.lu`, `SANDO_SMTP_PORT=587`, `SANDO_SMTP_USER=info@sando.lu`. Override the username, host or port only if the existing mailbox configuration differs. Port 587 requires STARTTLS and validated certificates; port 465 uses implicit TLS. Redeploy after setting variables. No credentials in Git, the browser, or Supabase Auth changes. Verify delivery to an authorized real recipient after configuration.
+
 ## V1.6.2 — Trial follow-up
 
 Dedicated Essais menu shows all trial statuses by default, with search, group and invitation filters. Adhésions lists only actual membership applications. Admins can prepare a localized membership invitation in their email client, copy the message for phone-only contacts, and explicitly record the date they sent it. The public link selects the full membership form without exposing the trial contact details; new membership applications still require manual approval. No Auth user or member is created by a trial invitation. Email sending is manual (the existing Auth SMTP is not a general-purpose mail service). Apply database/sando_v162.sql once before deployment.

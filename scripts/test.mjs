@@ -109,3 +109,36 @@ test("V1.6.2 trial section and membership deep link",async()=>{
  const html=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(html.includes('id="show-trials"'));assert.ok(html.includes('id="trials-view" hidden'));assert.ok(html.includes('id="trial-filter"><option value="all">Toutes</option>'));assert.ok(html.includes("Demandes d’adhésion"));
  const js=await readFile(new URL("../dist/assets/request.js",import.meta.url),"utf8");assert.ok(js.includes('get("join")==="membership"'));
 });
+
+import {createTrialInviteHandler} from "../server/trial-invite.js";
+const trialId="01234567-89ab-cdef-0123-456789abcdef",adminId="11111111-2222-3333-4444-555555555555";
+function mockTrial({admin=true,configured=true,consent=true,sendError}={}){
+ let row={id:trialId,status:"approved",email:"trial@example.invalid",language:"lb",adult_contact:true,contact_consent:consent,trial_invite_claimed_at:null,trial_invited_at:null};
+ const sent=[];
+ const fetcher=async (url,options)=>{
+  const u=new URL(url);
+  if(u.pathname==="/auth/v1/user")return Response.json({id:adminId,email_confirmed_at:"2026-12-01"});
+  if(u.pathname.endsWith("/sando_admins"))return Response.json(admin?[{user_id:adminId}]:[]);
+  if(options.method==="PATCH"){
+   if(u.searchParams.get("trial_invite_claimed_at")==="is.null"&&(row.trial_invite_claimed_at||row.trial_invited_at))return Response.json([]);
+   Object.assign(row,JSON.parse(options.body));return Response.json([{...row}]);
+  }
+  return Response.json([{...row}]);
+ };
+ const sendMail=async m=>{sent.push(m);if(sendError)throw sendError;};
+ const handler=createTrialInviteHandler({fetcher,configured:()=>configured,sendMail});
+ const invoke=()=>handler(new Request("https://www.sando.lu/api/trial-invite/",{method:"POST",headers:{Authorization:"Bearer mock","Content-Type":"application/json"},body:JSON.stringify({id:trialId,email:"attacker@example.invalid"})}));
+ return {row,sent,invoke};
+}
+test("V1.6.3 automatic invitation uses database contact and records successful send once",async()=>{
+ const m=mockTrial();const r=await m.invoke();assert.equal(r.status,200);assert.equal((await r.json()).status,"sent");assert.equal(m.sent.length,1);assert.equal(m.sent[0].to,"trial@example.invalid");assert.ok(m.sent[0].text.includes("https://www.sando.lu/lu/?join=membership#request"));assert.ok(m.row.trial_invited_at);assert.equal(m.row.trial_invite_claimed_at,null);
+ const r2=await m.invoke();assert.equal((await r2.json()).status,"already_sent");assert.equal(m.sent.length,1);
+});
+test("V1.6.3 rejects non-admin, missing config and missing consent before send",async()=>{
+ for(const [options,code] of [[{admin:false},403],[{configured:false},503],[{consent:false},409]]){const m=mockTrial(options);assert.equal((await m.invoke()).status,code);assert.equal(m.sent.length,0);assert.equal(m.row.trial_invite_claimed_at,null);}
+});
+test("V1.6.3 claims concurrent sends and guards ambiguous SMTP failure",async()=>{
+ const m=mockTrial();await Promise.all([m.invoke(),m.invoke()]);assert.equal(m.sent.length,1);
+ const rejected=mockTrial({sendError:Object.assign(Error("rejected"),{code:"EAUTH"})});assert.equal((await rejected.invoke()).status,502);assert.equal(rejected.row.trial_invite_claimed_at,null);assert.equal(rejected.row.trial_invited_at,null);
+ const uncertain=mockTrial({sendError:Error("unknown")});assert.equal((await uncertain.invoke()).status,502);assert.ok(uncertain.row.trial_invite_claimed_at);assert.equal(uncertain.row.trial_invited_at,null);assert.equal((await uncertain.invoke()).status,409);assert.equal(uncertain.sent.length,1);
+});
