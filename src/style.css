@@ -19,3 +19,5 @@
 .admin-login fieldset{display:grid;gap:18px}
 
 #request-form>label{margin-bottom:18px}.request-box .membership-fields{margin:20px 0;padding-top:16px;border-top:1px solid var(--line)}.membership-fields legend{font-weight:700;font-size:18px;padding-right:10px}.member-details{display:grid;grid-template-columns:minmax(100px,160px) 1fr;gap:6px 12px;margin:12px 0}.member-details dt{font-weight:600}.member-details dd{margin:0;overflow-wrap:anywhere}
+
+.manual-entry{margin:20px 0}.manual-entry summary{font-weight:700;cursor:pointer}.manual-entry h3{margin:18px 0 12px}.manual-entry #manual-status:not(:empty){margin-top:14px;font-weight:600}.manual-entry #manual-age{align-self:end;margin:0 0 10px}

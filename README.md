@@ -2,6 +2,10 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.2.2 — Manual entry
+
+Authorized administrators can manually enter a full membership application from /admin/ while public registration stays closed. The application starts pending and requires a separate manual decision. Only enter details supplied with the adult contact’s knowledge and authorization. The workflow does not create definitive member accounts. SQL: `database/sando_v122.sql`.
+
 ## V1.2.1 — Full membership application
 
 Trial requests retain the minimal contact form. Membership applicants provide athlete first/last name, birth date, home address, adult contact email and phone, and karate experience; grade and previous club are optional. Age group is calculated from date of birth. Details are visible only to authorized admins. Collection remains closed until administrator access, privacy/retention and spam controls are ready. See `database/sando_v121.sql` for the additive schema. No medical, bank, ID or photo data is collected.

@@ -1,12 +1,15 @@
 import {api} from "./supabase-public.js";
+import {ageGroupForDate} from "./registration-utils.js";
 const login=document.querySelector("#admin-login"), panel=document.querySelector("#admin-panel"), info=document.querySelector("#admin-status"), list=document.querySelector("#admin-list"), filter=document.querySelector("#admin-filter");
 let token=null, timer=null, rows=[], generation=0;
 const credentials=document.querySelector("#admin-credentials");
+const manual=document.querySelector("#manual-membership"), manualFields=document.querySelector("#manual-fields"), manualEntry=document.querySelector("#manual-entry"), manualAge=document.querySelector("#manual-age"), manualStatus=document.querySelector("#manual-status");
+let manualBusy=false;
 const labels={pending:"En attente",contacted:"Contacté",approved:"Accepté",declined:"Refusé"};
 const kind={trial:"Essai",membership:"Adhésion"};
 function setMessage(text){info.textContent=text}
 function signOut(message="Déconnecté."){
-  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();login.reset();login.hidden=false;panel.hidden=true;setMessage(message);
+  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
 }
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
 function render(){
@@ -39,7 +42,7 @@ login.addEventListener("submit",async e=>{
     const d=new FormData(login);const auth=await api("/auth/v1/token?grant_type=password",{method:"POST",body:{email:d.get("email"),password:d.get("password")}});
     const candidate=auth.access_token;if(!candidate)throw Error();
     const allowed=await api("/rest/v1/sando_admins?select=user_id",{token:candidate});if(allowed?.length!==1){await api("/auth/v1/logout",{method:"POST",token:candidate}).catch(()=>{});throw Error()}
-    if(attempt!==generation)return;token=candidate;login.reset();login.hidden=true;panel.hidden=false;setMessage("Connecté.");
+    if(attempt!==generation)return;token=candidate;login.reset();login.hidden=true;panel.hidden=false;manualFields.disabled=false;setMessage("Connecté.");
     timer=setTimeout(()=>signOut("Session expirée. Reconnectez-vous."),Math.max(1000,(Math.min(auth.expires_in||900,900)-10)*1000));
     await load();
   }catch{if(attempt===generation)signOut("Connexion impossible ou accès non autorisé.");}
@@ -50,3 +53,31 @@ document.querySelector("#admin-refresh").addEventListener("click",async()=>{try{
 filter.addEventListener("change",render);
 addEventListener("pagehide",()=>signOut());
 credentials.disabled=false;
+
+function manualGroup(){
+  const dob=manual.elements.birth_date;
+  const group=ageGroupForDate(dob.value);
+  dob.setCustomValidity(dob.value&&!group?"Date de naissance invalide : âge minimum 4 ans.":"");
+  manualAge.textContent=group?"Groupe : "+group+" ans":"";
+  return group;
+}
+manual.elements.birth_date.addEventListener("input",manualGroup);
+manual.addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!token||manualBusy)return;
+  const group=manualGroup();
+  if(!group||!manual.reportValidity())return;
+  const active=token,d=new FormData(manual);
+  const fields=["athlete_first_name","athlete_last_name","birth_date","street","postal_code","city","country","experience","belt","previous_club","contact_name","email","phone","language"];
+  const body={kind:"membership",age_group:group,adult_contact:d.get("adult_contact")==="on",contact_consent:d.get("contact_consent")==="on"};
+  for(const key of fields)body[key]=String(d.get(key)||"").trim()||null;
+  manualBusy=true;manualFields.disabled=true;manualStatus.textContent="Enregistrement…";
+  try{
+    await api("/rest/v1/sando_requests",{token:active,method:"POST",body,prefer:"return=minimal"});
+    if(token!==active)return;
+    manual.reset();manualGroup();filter.value="all";manualStatus.textContent="Demande enregistrée. Elle est en attente de votre décision.";
+    setMessage("Demande d’adhésion enregistrée.");
+    try{await load();}catch{if(token===active)setMessage("Demande enregistrée. Cliquez sur Actualiser pour la voir.");}
+  }catch(e){if(token!==active)return;if(e.status===401)signOut("Session expirée. Reconnectez-vous.");else manualStatus.textContent="Enregistrement non confirmé. Actualisez la liste avant de réessayer pour éviter un doublon.";}
+  finally{if(token===active){manualBusy=false;manualFields.disabled=false;}}
+});
