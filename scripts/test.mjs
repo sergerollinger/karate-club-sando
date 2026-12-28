@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFile} from "node:fs/promises";
 import {copy,languages,founders,club} from "../src/content.mjs";
+import {marketing} from "../src/marketing.mjs";
 await import("./build.mjs");
 for (const [lang,l] of Object.entries(languages)) test("Localized page "+lang,async()=>{
   const text=await readFile(new URL("../dist"+l.path+"index.html",import.meta.url),"utf8");
@@ -16,10 +17,21 @@ for (const [lang,l] of Object.entries(languages)) test("Localized page "+lang,as
   for(const id of ["club","training","founders","contact"]) {assert.ok(text.includes('id="'+id+'"'));assert.ok(text.includes('href="#'+id+'"'));}
   for(const l of Object.values(languages))assert.ok(text.includes('href="'+l.path+'"'));
   assert.ok(text.includes(copy[lang].pending));
+  const m=marketing[lang];
+  assert.ok(text.includes(m.scheduleTitle));
+  assert.ok(text.includes(m.coaches));
+  assert.ok(text.includes(m.mixed));
+  assert.equal((text.match(/data-session="/g)||[]).length,2);
+  assert.equal((text.match(/data-session="mixed"/g)||[]).length,1);
+  assert.ok(text.includes(m.trialCall));
+  assert.equal((text.match(/class="faq-item"/g)||[]).length,m.faq.length);
+  for(const name of ["training-children","training-teenagers","training-adults"]) assert.ok(text.includes('src="/assets/'+name+'.webp"'));
   assert.ok(!text.includes("undefined"));
 });
 test("All translations have matching keys",()=>{
   const keys=Object.keys(copy.fr).sort();
   for(const c of Object.values(copy)){assert.deepEqual(Object.keys(c).sort(),keys);assert.equal(c.groups.length,3);assert.equal(c.bios.length,3);assert.equal(c.ranks.length,3);assert.equal(c.highlights.length,3);assert.ok(c.highlights.every(items=>items.length>=3));assert.equal(c.values.length,3);}
 });
-test("Assets exist",async()=>{for(const p of ["style.css","site.js","sando-logo.webp","serge-rollinger.webp","carole-hoffmann.webp","luca-tomasi.webp"])assert.ok((await readFile(new URL("../dist/assets/"+p,import.meta.url))).length>0);});
+test("Assets exist",async()=>{for(const p of ["style.css","site.js","sando-logo.webp","serge-rollinger.webp","carole-hoffmann.webp","luca-tomasi.webp","training-children.webp","training-teenagers.webp","training-adults.webp"])assert.ok((await readFile(new URL("../dist/assets/"+p,import.meta.url))).length>0);});
+
+test("V1.1 translations are complete",()=>{const keys=Object.keys(marketing.en).sort();for(const m of Object.values(marketing)){assert.deepEqual(Object.keys(m).sort(),keys);assert.equal(m.groupText.length,3);assert.equal(m.groupFocus.length,3);assert.equal(m.method.length,3);assert.equal(m.faq.length,6);}});
