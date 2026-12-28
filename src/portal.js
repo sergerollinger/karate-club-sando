@@ -1,21 +1,22 @@
 import {financeCopy} from "./finance-copy.js";
 import {metrics,bankBlock,chargeCard} from "./finance-view.js";
 import {api} from "./supabase-public.js";
-import {portalCopy} from "./portal-copy.js";
+import {portalCopy,portalPath} from "./portal-copy.js";
 import {memberNumber} from "./members.js";
-const t=portalCopy[document.documentElement.lang]||portalCopy.fr;
+let t=portalCopy[document.documentElement.lang]||portalCopy.fr;
 const login=document.querySelector("#portal-login"),credentials=document.querySelector("#portal-credentials"),panel=document.querySelector("#portal-panel"),message=document.querySelector("#portal-message"),account=document.querySelector("#portal-account"),access=document.querySelector("#portal-access"),accessMessage=document.querySelector("#portal-access-message"),request=document.querySelector("#portal-request"),list=document.querySelector("#portal-members");
-const financeSection=document.querySelector("#portal-finance"),financeRoot=document.querySelector("#portal-finance-content"),financeLang=document.documentElement.lang,ft=financeCopy[financeLang]||financeCopy.fr;
+const financeSection=document.querySelector("#portal-finance"),financeRoot=document.querySelector("#portal-finance-content");
+let financeLang=document.documentElement.lang,ft=financeCopy[financeLang]||financeCopy.fr;
 function clearFinance(){financeRoot.replaceChildren();financeSection.hidden=true;document.querySelector("#finance-print")?.remove();}
 function renderFinance(links,bank){clearFinance();if(!links.length)return;financeSection.hidden=false;const entries=links.flatMap(l=>{const m=one(l.sando_members);return (m?.sando_fee_charges||[]).map(c=>({c,name:m.portal_first_name+" "+m.portal_last_name}));});financeRoot.append(metrics(entries.map(e=>e.c),ft,financeLang),el("p",ft.refreshHint,"form-hint"),bankBlock(bank,ft));if(!entries.length)financeRoot.append(el("p",ft.noFees));for(const {c,name} of entries)financeRoot.append(chargeCard(c,ft,financeLang,bank,name));}
-let token=null,userId=null,timer=null,generation=0;
+let token=null,userId=null,timer=null,generation=0,memberSnapshot=null;
 const recovery=document.querySelector("#portal-recovery"),recoveryFields=document.querySelector("#recovery-fields"),passwordForm=document.querySelector("#portal-password"),passwordFields=document.querySelector("#password-fields");
 let passwordToken=null;
 const redirect="https://karate-club-sando.vercel.app/portal/";
 
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const one=r=>Array.isArray(r)?r[0]:r;
-function signOut(text=t.signedOut){generation++;token=null;userId=null;passwordToken=null;clearTimeout(timer);recovery.reset();recovery.hidden=true;recoveryFields.disabled=true;passwordForm.reset();passwordForm.hidden=true;passwordFields.disabled=true;login.reset();list.replaceChildren();clearFinance();account.textContent="";accessMessage.textContent="";access.hidden=true;panel.hidden=true;login.hidden=false;message.textContent=text;}
+function signOut(text=t.signedOut){generation++;token=null;userId=null;passwordToken=null;memberSnapshot=null;clearTimeout(timer);recovery.reset();recovery.hidden=true;recoveryFields.disabled=true;passwordForm.reset();passwordForm.hidden=true;passwordFields.disabled=true;login.reset();list.replaceChildren();clearFinance();account.textContent="";accessMessage.textContent="";access.hidden=true;panel.hidden=true;login.hidden=false;message.textContent=text;}
 function render(links){
   list.replaceChildren();
   if(!links.length){list.append(el("p",t.noProfiles));return;}
@@ -45,7 +46,7 @@ async function load(){
   if(token!==active)return;
   const found=accounts?.length===1,visible=Array.isArray(links)?links:[];
   access.hidden=!!visible.length;request.hidden=found;accessMessage.textContent=found?t.waiting:t.notRequested;
-  render(visible);renderFinance(visible,bank?.[0]);
+  memberSnapshot={links:visible,bank:bank?.[0]};render(visible);renderFinance(visible,bank?.[0]);
 }
 login.addEventListener("submit",async e=>{
   e.preventDefault();const attempt=++generation,button=login.querySelector("button");button.disabled=true;message.textContent=t.connecting;
@@ -64,7 +65,7 @@ request.addEventListener("click",async()=>{
   catch(e){if(token!==active)return;if(e.status===401)signOut(t.expired);else{message.textContent=t.error;try{await load();}catch{}}}
   finally{request.disabled=false;}
 });
-document.querySelector("#portal-refresh").addEventListener("click",async()=>{try{await load();}catch(e){if(e.status===401)signOut(t.expired);else{list.replaceChildren();clearFinance();message.textContent=t.error;}}});
+document.querySelector("#portal-refresh").addEventListener("click",async()=>{try{await load();}catch(e){if(e.status===401)signOut(t.expired);else{memberSnapshot=null;list.replaceChildren();clearFinance();message.textContent=t.error;}}});
 document.querySelector("#portal-logout").addEventListener("click",async()=>{const old=token;signOut();if(old)await api("/auth/v1/logout",{method:"POST",token:old}).catch(()=>{});});
 document.querySelector("#portal-forgot").addEventListener("click",()=>{login.hidden=true;recovery.hidden=false;recoveryFields.disabled=false;recovery.elements.email.value=login.elements.email.value;message.textContent="";});
 document.querySelector("#recovery-back").addEventListener("click",()=>{recovery.reset();recovery.hidden=true;recoveryFields.disabled=true;login.hidden=false;message.textContent="";});
@@ -87,4 +88,37 @@ async function handleLink(){
   try{const user=await api("/auth/v1/user",{token:supplied});if(!user?.id)throw Error();passwordToken=supplied;login.hidden=true;passwordForm.hidden=false;passwordFields.disabled=false;document.querySelector("#password-account").textContent=user.email||"";}
   catch{message.textContent=t.invalidLink;}finally{credentials.disabled=false;}
 }
+// Locale switches stay in this document, so neither the authentication token
+// nor the short-lived activation token needs browser storage or a new login.
+const homePaths={fr:"/",lb:"/lu/",de:"/de/",en:"/en/"};
+function changeLanguage(lang,{push=true}={}){
+  if(!Object.hasOwn(portalCopy,lang)||lang===document.documentElement.lang)return;
+  const previous=t;
+  const translateStatus=node=>{
+    if(!node.textContent)return;
+    const key=Object.keys(previous).find(k=>previous[k]===node.textContent);
+    if(key)node.textContent=portalCopy[lang][key];
+  };
+  translateStatus(message);translateStatus(accessMessage);
+  document.documentElement.lang=lang;
+  t=portalCopy[lang];financeLang=lang;ft=financeCopy[lang];
+  document.title="Sandō · "+t.title;
+  for(const node of document.querySelectorAll("[data-portal-copy]"))node.textContent=t[node.dataset.portalCopy];
+  for(const node of document.querySelectorAll("[data-portal-finance-copy]"))node.textContent=ft[node.dataset.portalFinanceCopy];
+  for(const node of document.querySelectorAll("[data-portal-home]"))node.setAttribute("href",homePaths[lang]);
+  document.querySelector("[data-portal-languages]").setAttribute("aria-label",t.language);
+  for(const node of document.querySelectorAll("[data-portal-language]")){
+    if(node.dataset.portalLanguage===lang)node.setAttribute("aria-current","page");else node.removeAttribute("aria-current");
+  }
+  if(push)history.pushState(null,"",portalPath(lang)+location.search);
+  if(token&&memberSnapshot){render(memberSnapshot.links);renderFinance(memberSnapshot.links,memberSnapshot.bank);}
+}
+for(const link of document.querySelectorAll("[data-portal-language]"))link.addEventListener("click",event=>{
+  if(event.button!==0||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+  event.preventDefault();changeLanguage(link.dataset.portalLanguage);
+});
+addEventListener("popstate",()=>{
+  const lang=Object.keys(portalCopy).find(key=>portalPath(key)===location.pathname);
+  if(lang)changeLanguage(lang,{push:false});
+});
 addEventListener("pagehide",()=>signOut());credentials.disabled=false;handleLink();

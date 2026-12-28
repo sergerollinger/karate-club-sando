@@ -1,4 +1,5 @@
 import {url,publishableKey} from "../src/supabase-public.js";
+import {trialEmailHtml} from "./email-design.js";
 import {invitationFor} from "../src/trial-utils.js";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const email=/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i;
@@ -40,7 +41,7 @@ export function createTrialInviteHandler({sendMail,configured,fetcher=fetch,now=
    const owned=path+"&trial_invite_claimed_at=eq."+encodeURIComponent(claim)+"&select=id";
    const draft=invitationFor(claimed[0].language);
    deliveryStarted=true;
-   try{await sendMail({to:claimed[0].email,subject:draft.subject,text:draft.body});}
+   try{await sendMail({to:claimed[0].email,subject:draft.subject,text:draft.body,html:trialEmailHtml(claimed[0].language,draft.link)});}
    catch(e){
     // Only explicit pre-delivery failures or SMTP rejections are safe to retry.
     if(["EAUTH","EDNS","ECONNECTION","ETLS","EENVELOPE"].includes(e?.code)||Number(e?.responseCode)>=400&&Number(e?.responseCode)<600){

@@ -131,7 +131,7 @@ function mockTrial({admin=true,configured=true,consent=true,sendError}={}){
  return {row,sent,invoke};
 }
 test("V1.6.3 automatic invitation uses database contact and records successful send once",async()=>{
- const m=mockTrial();const r=await m.invoke();assert.equal(r.status,200);assert.equal((await r.json()).status,"sent");assert.equal(m.sent.length,1);assert.equal(m.sent[0].to,"trial@example.invalid");assert.ok(m.sent[0].text.includes("https://www.sando.lu/lu/?join=membership#request"));assert.ok(m.row.trial_invited_at);assert.equal(m.row.trial_invite_claimed_at,null);
+ const m=mockTrial();const r=await m.invoke();assert.equal(r.status,200);assert.equal((await r.json()).status,"sent");assert.equal(m.sent.length,1);assert.equal(m.sent[0].to,"trial@example.invalid");assert.ok(m.sent[0].text.includes("https://www.sando.lu/lu/?join=membership#request"));assert.ok(m.sent[0].html.includes("https://www.sando.lu/lu/?join=membership#request"));assert.ok(m.sent[0].html.includes("sando-logo.webp"));assert.ok(m.row.trial_invited_at);assert.equal(m.row.trial_invite_claimed_at,null);
  const r2=await m.invoke();assert.equal((await r2.json()).status,"already_sent");assert.equal(m.sent.length,1);
 });
 test("V1.6.3 rejects non-admin, missing config and missing consent before send",async()=>{
@@ -141,4 +141,31 @@ test("V1.6.3 claims concurrent sends and guards ambiguous SMTP failure",async()=
  const m=mockTrial();await Promise.all([m.invoke(),m.invoke()]);assert.equal(m.sent.length,1);
  const rejected=mockTrial({sendError:Object.assign(Error("rejected"),{code:"EAUTH"})});assert.equal((await rejected.invoke()).status,502);assert.equal(rejected.row.trial_invite_claimed_at,null);assert.equal(rejected.row.trial_invited_at,null);
  const uncertain=mockTrial({sendError:Error("unknown")});assert.equal((await uncertain.invoke()).status,502);assert.ok(uncertain.row.trial_invite_claimed_at);assert.equal(uncertain.row.trial_invited_at,null);assert.equal((await uncertain.invoke()).status,409);assert.equal(uncertain.sent.length,1);
+});
+
+import {trialEmailHtml} from "../server/email-design.js";
+test("V1.6.4 trial HTML in all four languages shares branding and preserves direct link",()=>{
+ for(const lang of ["fr","lb","de","en"]){
+  const html=trialEmailHtml(lang,membershipLink(lang));
+  assert.ok(html.includes('lang="'+lang+'"'));assert.ok(html.includes("sando-logo.webp"));
+  assert.ok(html.includes('href="'+membershipLink(lang)+'"'));assert.ok(html.includes("#b18725"));
+  assert.equal((html.match(/\?join=membership#request/g)||[]).length,1);
+ }
+});
+test("V1.6.4 hosted auth templates have exactly one secure action",async()=>{
+ for(const name of ["invite","recovery","confirmation","magic_link","email_change","reauthentication"]){
+  const html=await readFile(new URL("../supabase/templates/"+name+".html",import.meta.url),"utf8");
+  const subject=await readFile(new URL("../supabase/templates/"+name+"-subject.txt",import.meta.url),"utf8");
+  const placeholder=name==="reauthentication"?"{{ .Token }}":"{{ .ConfirmationURL }}";
+  assert.equal(html.split(placeholder).length,2,name);assert.ok(html.includes("sando-logo.webp"));assert.ok(html.includes("#b18725"));assert.ok(subject.trim());assert.ok(!html.includes("You've been invited"));
+ }
+});
+test("V1.6.4 all localized portal pages support in-document switch without token persistence",async()=>{
+ for(const lang of Object.keys(portalCopy)){
+  const html=await readFile(new URL("../dist"+portalPath(lang)+"index.html",import.meta.url),"utf8");
+  for(const key of ["fr","lb","de","en"])assert.ok(html.includes('data-portal-language="'+key+'"'));
+  for(const m of html.matchAll(/data-portal-copy="([^"]+)"/g))assert.ok(portalCopy[lang][m[1]],m[1]);
+ }
+ const js=await readFile(new URL("../dist/assets/portal.js",import.meta.url),"utf8");
+ assert.ok(js.includes("history.pushState"));assert.ok(js.includes("memberSnapshot"));assert.ok(!/localStorage|sessionStorage/.test(js));assert.ok(js.includes('addEventListener("pagehide",()=>signOut())'));
 });

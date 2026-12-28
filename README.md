@@ -2,6 +2,12 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.6.4 — Email design and portal language switching
+
+Member portal language navigation now changes translated labels, access messages, profiles and fee information in the current document. The in-memory session, existing expiry timer and password setup flow are preserved; no credentials, tokens or personal data are saved in browser storage. Sign-out, expiry and leaving/reloading the portal still clear the session.
+
+Trial-to-membership invitations now include the Sandō branded HTML alongside the localized plain-text version (FR/LU/DE/EN). The same design is available in `supabase/templates/` for all six standard Supabase Auth email types: invite, recovery, confirmation, magic_link, email_change and reauthentication. Use each file's corresponding `-subject.txt` in Authentication → Email Templates. Keep the Supabase link/code placeholder unchanged. These hosted Auth templates require manual application in the Supabase dashboard; deployment of this repository does not change those settings. The existing Invite template is unchanged. No new registration or fee email triggers are introduced; those notifications are not yet automated.
+
 ## Branded membership acceptance email
 
 The Supabase Auth `Invite user` template (sent for newly invited portal accounts after membership approval) is stored in `supabase/templates/invite.html` with its subject in `supabase/templates/invite-subject.txt`. Apply both in the hosted Supabase dashboard under Authentication → Email Templates → Invite user, and save. This changes presentation only; keep the `{{ .ConfirmationURL }}` activation link intact. The template is in English and does not change the separate trial-to-membership email or send a new invitation to existing members.
