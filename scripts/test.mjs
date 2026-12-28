@@ -1,3 +1,4 @@
+import {portalCopy,portalPath} from "../src/portal-copy.js";
 import {memberNumber,csvCell} from "../src/members.js";
 import assert from "node:assert/strict";
 import {test} from "node:test";
@@ -53,3 +54,5 @@ test("Age group boundaries and invalid dates",()=>{const today=new Date(2026,11,
 test("Manual membership entry locked until admin login",async()=>{const html=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(html.includes('id="manual-membership" method="post"'));assert.ok(html.includes('id="manual-fields" disabled'));for(const name of ["athlete_first_name","athlete_last_name","birth_date","street","postal_code","city","country","experience","contact_name","email","phone","adult_contact","contact_consent"])assert.ok(html.includes('name="'+name+'"'));});
 
 test("Member registry exists in admin and exports safely",async()=>{const html=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(html.includes('id="members-view"'));assert.ok(html.includes('id="member-search"'));assert.ok(html.includes('id="members-export"'));assert.equal(memberNumber(1),"SANDO-00001");assert.equal(csvCell('A"B'),'"A""B"');assert.equal(csvCell("=2+2"),'"\'=2+2"');});
+
+test("Four localized private portals and family approval interface",async()=>{for(const lang of Object.keys(languages)){const html=await readFile(new URL("../dist"+portalPath(lang)+"index.html",import.meta.url),"utf8");assert.ok(html.includes(portalCopy[lang].title));assert.ok(html.includes('id="portal-credentials" disabled'));assert.ok(html.includes('id="portal-panel" hidden'));assert.ok(html.includes("noindex,nofollow"));assert.ok(Object.values(portalCopy[lang]).every(x=>typeof x==="string"&&x.length>0));}const a=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(a.includes('id="family-fields" disabled'));assert.ok(a.includes('name="verified"'));});

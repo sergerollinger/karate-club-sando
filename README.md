@@ -2,6 +2,10 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.4 — Personal member and family portal
+
+Private portal at /portal/ (FR), /portal/lu/, /portal/de/, /portal/en/. An existing Supabase Auth user requests access after sign-in; the administrator verifies their identity and relationship, then grants explicit links to each account/member pair. One parent may have multiple links and a member may have multiple authorized guardians. No automatic link by email. Administrators can revoke/restore access. The portal displays only linked member summaries, membership numbers, statuses, registered age groups, grade history and licence numbers. Original applications remain admin-only. No self-service signup, invitations or email delivery yet; provision logins manually in Supabase Auth. SQL: `database/sando_v14.sql`.
+
 ## V1.3 — Permanent member registry
 
 Approved membership applications automatically become active member profiles with unique SANDO numbers. Athlete and adult contact information is linked to the approved source application rather than duplicated. Member management includes status, licence, recorded grade history, search, age/status filters, shared contact email indicator and a limited CSV export for Excel. Only authorized administrators can access the registry. Family login accounts, trainer roles, contact detail editing and payments remain future work. Public registration remains closed. SQL: `database/sando_v13.sql`.

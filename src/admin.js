@@ -1,3 +1,4 @@
+import {initFamilyAdmin} from "./family-admin.js";
 import {initMembers,memberNumber} from "./members.js";
 import {api} from "./supabase-public.js";
 import {ageGroupForDate} from "./registration-utils.js";
@@ -8,14 +9,17 @@ const manual=document.querySelector("#manual-membership"), manualFields=document
 let manualBusy=false;
 const membersView=document.querySelector("#members-view"),requestsView=document.querySelector("#requests-view"),membersTab=document.querySelector("#show-members"),requestsTab=document.querySelector("#show-requests");
 const members=initMembers({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
-function showTab(which){const isMembers=which==="members";membersView.hidden=!isMembers;requestsView.hidden=isMembers;membersTab.setAttribute("aria-pressed",String(isMembers));requestsTab.setAttribute("aria-pressed",String(!isMembers));membersTab.classList.toggle("secondary",!isMembers);requestsTab.classList.toggle("secondary",isMembers);}
+const familyView=document.querySelector("#family-view"),familyTab=document.querySelector("#show-family");
+const family=initFamilyAdmin({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
+function showTab(which){for(const [key,view,tab] of [["members",membersView,membersTab],["requests",requestsView,requestsTab],["family",familyView,familyTab]]){const active=key===which;view.hidden=!active;tab.setAttribute("aria-pressed",String(active));tab.classList.toggle("secondary",!active);}}
+familyTab.addEventListener("click",()=>showTab("family"));
 membersTab.addEventListener("click",()=>showTab("members"));requestsTab.addEventListener("click",()=>showTab("requests"));
 
 const labels={pending:"En attente",contacted:"Contacté",approved:"Accepté",declined:"Refusé"};
 const kind={trial:"Essai",membership:"Adhésion"};
 function setMessage(text){info.textContent=text}
 function signOut(message="Déconnecté."){
-  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();members.clear();showTab("members");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
+  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();members.clear();family.clear();showTab("members");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
 }
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
 function render(){
@@ -41,7 +45,7 @@ function render(){
 async function load(){
   const active=token;if(!active)return;
   const data=await api("/rest/v1/sando_requests?select=id,created_at,kind,age_group,contact_name,email,phone,language,status,athlete_first_name,athlete_last_name,birth_date,street,postal_code,city,country,experience,belt,previous_club,sando_members(member_number)&order=created_at.desc&limit=200",{token});
-  if(token!==active)return;rows=Array.isArray(data)?data:[];render();await members.load();
+  if(token!==active)return;rows=Array.isArray(data)?data:[];render();await Promise.all([members.load(),family.load()]);
 }
 login.addEventListener("submit",async e=>{
   e.preventDefault();const attempt=++generation;const button=login.querySelector("button");button.disabled=true;setMessage("Connexion…");
