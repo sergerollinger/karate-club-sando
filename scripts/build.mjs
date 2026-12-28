@@ -41,7 +41,9 @@ await mkdir(new URL("assets/",out),{recursive:true});
 for(const asset of ["sando-logo.webp",...portraits,...trainingImages]) await copyFile(new URL("../assets/"+asset,import.meta.url),new URL("assets/"+asset,out));
 await copyFile(new URL("../src/style.css",import.meta.url),new URL("assets/style.css",out));
 await copyFile(new URL("../src/site.js",import.meta.url),new URL("assets/site.js",out));
-for(const asset of ["request.js","admin.js","supabase-public.js","registration-utils.js","members.js","portal-copy.js","portal.js","family-admin.js","onboarding-admin.js","finance-utils.js","finance-copy.js","finance-view.js","finance-admin.js"]) await copyFile(new URL("../src/"+asset,import.meta.url),new URL("assets/"+asset,out));
+for(const asset of ["request.js","admin.js","supabase-public.js","registration-utils.js","members.js","portal-copy.js","portal.js","family-admin.js","onboarding-admin.js","finance-utils.js","finance-copy.js","finance-view.js","finance-admin.js","trainer.js","trainer-utils.js"]) await copyFile(new URL("../src/"+asset,import.meta.url),new URL("assets/"+asset,out));
+await mkdir(new URL("trainer/",out),{recursive:true});
+await copyFile(new URL("../src/trainer.html",import.meta.url),new URL("trainer/index.html",out));
 await mkdir(new URL("admin/",out),{recursive:true});
 await copyFile(new URL("../src/admin.html",import.meta.url),new URL("admin/index.html",out));
 for(const [lang,l] of Object.entries(languages)){
@@ -49,3 +51,4 @@ for(const [lang,l] of Object.entries(languages)){
 }
 for(const lang of Object.keys(languages)){const dir=new URL("."+portalPath(lang),out);await mkdir(dir,{recursive:true});await writeFile(new URL("index.html",dir),renderPortal(lang));}
 console.log("Built 4 localized public pages and 4 private portal pages in dist/");
+

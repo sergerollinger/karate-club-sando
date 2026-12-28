@@ -2,6 +2,10 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.6 — Trainer portal and attendance
+
+Private French-language trainer area at /trainer/, accessible to existing club administrators and explicitly approved trainer Auth accounts. Create separate verified Auth accounts in Supabase before granting trainer access using the administrator-only access panel. Plan dated sessions (children, teenagers, adults or mixed), view only minimal active athlete roster information, mark present/absent/excused, correct attendance, and complete/cancel/reopen sessions. Unmarked athletes are not automatically absent. Sessions are internal and do not publish public times or locations. No trainers or sessions are seeded; no access to applications, contacts, finances or family records is granted by the trainer role. Apply database/sando_v16.sql once before deployment. Session list is limited to 500 latest sessions.
+
 ## V1.5 — Configurable fees and manual transfers
 
 Administration → Cotisations: create/edit membership, licence and other tariffs by age group and billing cycle; define fixed EUR discounts per eligible member based on a verified account with a configurable minimum number of active linked members. Select the applicable discount when issuing each individual payment request. Issued amounts are immutable snapshots; changing tariffs does not recalculate existing charges. Record actual bank transfers, partial payments and exact reversals, cancel unpaid requests, and export the filtered ledger as CSV. Each request has a unique transfer reference. The linked family portal shows individual requests, recorded payments, aggregate outstanding balances and printable informational statements (not tax invoices) in FR/LU/DE/EN. Configure only verified club bank details. No prices, bank details, charges or payments are preconfigured. No recurring automatic billing or online payments. Admin views load up to 500 records per list; portal displays only authorized linked profiles. Existing onboarding and public registration gates are unchanged. Apply `database/sando_v15.sql` then `database/sando_v151.sql` once before deployment. Fixed discounts are capped at the fee amount and do not change previously issued charges.
@@ -68,3 +72,4 @@ Founder names, roles and short biographies follow the club presentation mockup. 
 ## Next release (V1.3)
 
 Confirm venues, schedules, membership fees; add club contact/legal/privacy details appropriate to the final club structure. Then implement approved membership records, email notifications and payments when details are confirmed.
+

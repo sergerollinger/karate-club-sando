@@ -73,3 +73,17 @@ test("V1.5 localized finance portal and admin assets",async()=>{
  const admin=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(admin.includes('id="finance-view" hidden'));
  for(const f of ["finance-admin.js","finance-copy.js","finance-utils.js","finance-view.js"])assert.ok((await readFile(new URL("../dist/assets/"+f,import.meta.url))).length);
 });
+
+import {localDate,filterSessions,countMarks,minutesValid} from "../src/trainer-utils.js";
+test("V1.6 trainer area locked until login",async()=>{
+ const html=await readFile(new URL("../dist/trainer/index.html",import.meta.url),"utf8");
+ assert.ok(html.includes('id="trainer-credentials" disabled'));assert.ok(html.includes('id="trainer-panel" hidden'));assert.ok(html.includes('id="trainer-access" class="request-box manual-entry" hidden'));assert.ok(html.includes('value="mixed"'));assert.ok(html.includes('noindex,nofollow'));
+ const admin=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(admin.includes('href="/trainer/"'));
+ for(const f of ["trainer.js","trainer-utils.js"])assert.ok((await readFile(new URL("../dist/assets/"+f,import.meta.url))).length);
+});
+test("V1.6 Luxembourg time and attendance counts",()=>{
+ assert.equal(localDate(new Date("2026-12-28T23:30:00Z")),"2026-12-29");
+ assert.equal(minutesValid("18:45","20:00"),true);assert.equal(minutesValid("20:00","18:45"),false);
+ assert.equal(filterSessions([{session_date:"2026-12-28",status:"planned"}],"today","2026-12-28").length,1);
+ assert.deepEqual(countMarks([{attendance_status:null},{attendance_status:"present"},{attendance_status:"excused"}]),{unmarked:1,present:1,absent:0,excused:1});
+});
