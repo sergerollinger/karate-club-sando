@@ -39,7 +39,7 @@ await mkdir(new URL("assets/",out),{recursive:true});
 for(const asset of ["sando-logo.webp",...portraits,...trainingImages]) await copyFile(new URL("../assets/"+asset,import.meta.url),new URL("assets/"+asset,out));
 await copyFile(new URL("../src/style.css",import.meta.url),new URL("assets/style.css",out));
 await copyFile(new URL("../src/site.js",import.meta.url),new URL("assets/site.js",out));
-for(const asset of ["request.js","admin.js","supabase-public.js","registration-utils.js"]) await copyFile(new URL("../src/"+asset,import.meta.url),new URL("assets/"+asset,out));
+for(const asset of ["request.js","admin.js","supabase-public.js","registration-utils.js","members.js"]) await copyFile(new URL("../src/"+asset,import.meta.url),new URL("assets/"+asset,out));
 await mkdir(new URL("admin/",out),{recursive:true});
 await copyFile(new URL("../src/admin.html",import.meta.url),new URL("admin/index.html",out));
 for(const [lang,l] of Object.entries(languages)){

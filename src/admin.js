@@ -1,3 +1,4 @@
+import {initMembers,memberNumber} from "./members.js";
 import {api} from "./supabase-public.js";
 import {ageGroupForDate} from "./registration-utils.js";
 const login=document.querySelector("#admin-login"), panel=document.querySelector("#admin-panel"), info=document.querySelector("#admin-status"), list=document.querySelector("#admin-list"), filter=document.querySelector("#admin-filter");
@@ -5,11 +6,16 @@ let token=null, timer=null, rows=[], generation=0;
 const credentials=document.querySelector("#admin-credentials");
 const manual=document.querySelector("#manual-membership"), manualFields=document.querySelector("#manual-fields"), manualEntry=document.querySelector("#manual-entry"), manualAge=document.querySelector("#manual-age"), manualStatus=document.querySelector("#manual-status");
 let manualBusy=false;
+const membersView=document.querySelector("#members-view"),requestsView=document.querySelector("#requests-view"),membersTab=document.querySelector("#show-members"),requestsTab=document.querySelector("#show-requests");
+const members=initMembers({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
+function showTab(which){const isMembers=which==="members";membersView.hidden=!isMembers;requestsView.hidden=isMembers;membersTab.setAttribute("aria-pressed",String(isMembers));requestsTab.setAttribute("aria-pressed",String(!isMembers));membersTab.classList.toggle("secondary",!isMembers);requestsTab.classList.toggle("secondary",isMembers);}
+membersTab.addEventListener("click",()=>showTab("members"));requestsTab.addEventListener("click",()=>showTab("requests"));
+
 const labels={pending:"En attente",contacted:"Contacté",approved:"Accepté",declined:"Refusé"};
 const kind={trial:"Essai",membership:"Adhésion"};
 function setMessage(text){info.textContent=text}
 function signOut(message="Déconnecté."){
-  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
+  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();members.clear();showTab("members");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
 }
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
 function render(){
@@ -19,6 +25,7 @@ function render(){
     const card=el("article",undefined,"request-card");card.append(el("h3",r.contact_name),el("p",kind[r.kind]+" · "+r.age_group+" · "+new Date(r.created_at).toLocaleString("fr-LU"),"request-meta"));
     if(r.kind==="membership"){const details=el("dl",undefined,"member-details");for(const [label,value] of [["Pratiquant",[r.athlete_first_name,r.athlete_last_name].filter(Boolean).join(" ")],["Date de naissance",r.birth_date],["Adresse",[r.street,r.postal_code,r.city,r.country].filter(Boolean).join(", ")],["Expérience",r.experience==="experienced"?"Expérimenté(e)":r.experience==="beginner"?"Débutant(e)":""],["Grade / ceinture",r.belt],["Ancien club",r.previous_club]]){if(value){details.append(el("dt",label),el("dd",value));}}card.append(details);}
     card.append(el("p",(r.email||"")+(r.email&&r.phone?" · ":"")+(r.phone||"")),el("p","Langue : "+r.language.toUpperCase()+" · "+labels[r.status]));
+    const linked=Array.isArray(r.sando_members)?r.sando_members[0]:r.sando_members;if(linked){const b=el("button","Fiche membre · "+memberNumber(linked.member_number),"button secondary");b.type="button";b.addEventListener("click",()=>{showTab("members");document.querySelector("#member-search").value=memberNumber(linked.member_number);document.querySelector("#member-filter").value="all";document.querySelector("#member-age").value="all";document.querySelector("#member-search").dispatchEvent(new Event("input"));});card.append(b);list.append(card);continue;}
     const actions=el("div",undefined,"request-actions");for(const next of Object.keys(labels)){
       const b=el("button",labels[next],next==="approved"?"button":"button secondary");b.type="button";b.disabled=next===r.status;
       b.addEventListener("click",async()=>{
@@ -33,8 +40,8 @@ function render(){
 }
 async function load(){
   const active=token;if(!active)return;
-  const data=await api("/rest/v1/sando_requests?select=id,created_at,kind,age_group,contact_name,email,phone,language,status,athlete_first_name,athlete_last_name,birth_date,street,postal_code,city,country,experience,belt,previous_club&order=created_at.desc&limit=200",{token});
-  if(token!==active)return;rows=Array.isArray(data)?data:[];render();
+  const data=await api("/rest/v1/sando_requests?select=id,created_at,kind,age_group,contact_name,email,phone,language,status,athlete_first_name,athlete_last_name,birth_date,street,postal_code,city,country,experience,belt,previous_club,sando_members(member_number)&order=created_at.desc&limit=200",{token});
+  if(token!==active)return;rows=Array.isArray(data)?data:[];render();await members.load();
 }
 login.addEventListener("submit",async e=>{
   e.preventDefault();const attempt=++generation;const button=login.querySelector("button");button.disabled=true;setMessage("Connexion…");
@@ -42,7 +49,7 @@ login.addEventListener("submit",async e=>{
     const d=new FormData(login);const auth=await api("/auth/v1/token?grant_type=password",{method:"POST",body:{email:d.get("email"),password:d.get("password")}});
     const candidate=auth.access_token;if(!candidate)throw Error();
     const allowed=await api("/rest/v1/sando_admins?select=user_id",{token:candidate});if(allowed?.length!==1){await api("/auth/v1/logout",{method:"POST",token:candidate}).catch(()=>{});throw Error()}
-    if(attempt!==generation)return;token=candidate;login.reset();login.hidden=true;panel.hidden=false;manualFields.disabled=false;setMessage("Connecté.");
+    if(attempt!==generation)return;token=candidate;login.reset();login.hidden=true;panel.hidden=false;manualFields.disabled=false;setMessage("Connecté.");showTab("members");
     timer=setTimeout(()=>signOut("Session expirée. Reconnectez-vous."),Math.max(1000,(Math.min(auth.expires_in||900,900)-10)*1000));
     await load();
   }catch{if(attempt===generation)signOut("Connexion impossible ou accès non autorisé.");}

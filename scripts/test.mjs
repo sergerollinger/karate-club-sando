@@ -1,3 +1,4 @@
+import {memberNumber,csvCell} from "../src/members.js";
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFile} from "node:fs/promises";
@@ -50,3 +51,5 @@ test("Membership form fields in all languages",async()=>{for(const l of Object.v
 test("Age group boundaries and invalid dates",()=>{const today=new Date(2026,11,28);for(const [dob,group] of [["2022-12-28","4-12"],["2022-12-29",null],["2013-12-28","13-17"],["2013-12-29","4-12"],["2008-12-28","18+"],["2008-12-29","13-17"],["2020-02-31",null],["2027-01-01",null]])assert.equal(ageGroupForDate(dob,today),group);});
 
 test("Manual membership entry locked until admin login",async()=>{const html=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(html.includes('id="manual-membership" method="post"'));assert.ok(html.includes('id="manual-fields" disabled'));for(const name of ["athlete_first_name","athlete_last_name","birth_date","street","postal_code","city","country","experience","contact_name","email","phone","adult_contact","contact_consent"])assert.ok(html.includes('name="'+name+'"'));});
+
+test("Member registry exists in admin and exports safely",async()=>{const html=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(html.includes('id="members-view"'));assert.ok(html.includes('id="member-search"'));assert.ok(html.includes('id="members-export"'));assert.equal(memberNumber(1),"SANDO-00001");assert.equal(csvCell('A"B'),'"A""B"');assert.equal(csvCell("=2+2"),'"\'=2+2"');});

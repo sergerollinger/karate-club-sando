@@ -2,6 +2,10 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.3 — Permanent member registry
+
+Approved membership applications automatically become active member profiles with unique SANDO numbers. Athlete and adult contact information is linked to the approved source application rather than duplicated. Member management includes status, licence, recorded grade history, search, age/status filters, shared contact email indicator and a limited CSV export for Excel. Only authorized administrators can access the registry. Family login accounts, trainer roles, contact detail editing and payments remain future work. Public registration remains closed. SQL: `database/sando_v13.sql`.
+
 ## V1.2.2 — Manual entry
 
 Authorized administrators can manually enter a full membership application from /admin/ while public registration stays closed. The application starts pending and requires a separate manual decision. Only enter details supplied with the adult contact’s knowledge and authorization. The workflow does not create definitive member accounts. SQL: `database/sando_v122.sql`.
