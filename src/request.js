@@ -27,6 +27,7 @@ if(form){
     fieldset.disabled=!isOpen;
     status.textContent=isOpen?"":message("closed");
   }
+  if(new URLSearchParams(location.search).get("join")==="membership")kind.value="membership";
   kind.addEventListener("change",sync);dob.addEventListener("input",sync);sync();
   form.addEventListener("submit",async e=>{
     e.preventDefault();sync();

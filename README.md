@@ -2,6 +2,10 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.6.2 — Trial follow-up
+
+Dedicated Essais menu shows all trial statuses by default, with search, group and invitation filters. Adhésions lists only actual membership applications. Admins can prepare a localized membership invitation in their email client, copy the message for phone-only contacts, and explicitly record the date they sent it. The public link selects the full membership form without exposing the trial contact details; new membership applications still require manual approval. No Auth user or member is created by a trial invitation. Email sending is manual (the existing Auth SMTP is not a general-purpose mail service). Apply database/sando_v162.sql once before deployment.
+
 ## V1.6.1 — Unified administration
 
 One staff portal at /admin/ (legacy /trainer/ opens the same interface directly on training). Administrators see a dashboard and all six work areas; trainer-only accounts see only training. Existing RLS rules and Auth identities are unchanged. Collapsible compact records, search, filters, sorting and pagination limit visible rows, while data are fetched in stable 200-row batches to avoid the previous 200/500-record limits. Sections load on demand, and CSV export retains all matching rows rather than just the current page. No schema migration.

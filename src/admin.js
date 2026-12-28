@@ -1,3 +1,4 @@
+import {initTrials} from "./trial-admin.js";
 import {allPages,matches,pageState,paged,record} from "./admin-list.js";
 import {initTraining} from "./trainer.js";
 import {initFinance} from "./finance-admin.js";
@@ -18,22 +19,23 @@ const family=initFamilyAdmin({getToken:()=>token,setMessage,onUnauthorized:()=>s
 const onboardingView=document.querySelector("#onboarding-view"),onboardingTab=document.querySelector("#show-onboarding");const onboarding=initOnboarding({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
 const financeView=document.querySelector("#finance-view"),financeTab=document.querySelector("#show-finance");const finance=initFinance({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
 const training=initTraining({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous."),isAdmin:()=>isAdmin});
-const tabs=["overview","members","requests","family","onboarding","finance","training"];
-const loaders={members:members.load,family:family.load,onboarding:onboarding.load,finance:finance.load,training:training.load,requests:loadRequests};
-async function ensure(which,force=false){if(!token)return;if(which==="overview"){await Promise.all([ensure("members",force),ensure("requests",force)]);if(token)renderOverview();return;}if(!force&&loaded.has(which))return;if(inflight.has(which))return inflight.get(which);const active=token;const work=(async()=>{try{await loaders[which]();if(token===active)loaded.add(which);}finally{if(inflight.get(which)===work)inflight.delete(which);}})();inflight.set(which,work);return work;}
+const trials=initTrials({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
+const tabs=["overview","members","requests","trials","family","onboarding","finance","training"];
+const loaders={members:members.load,family:family.load,onboarding:onboarding.load,finance:finance.load,training:training.load,requests:loadRequests,trials:trials.load};
+async function ensure(which,force=false){if(!token)return;if(which==="overview"){await Promise.all([ensure("members",force),ensure("requests",force),ensure("trials",force)]);if(token)renderOverview();return;}if(!force&&loaded.has(which))return;if(inflight.has(which))return inflight.get(which);const active=token;const work=(async()=>{try{await loaders[which]();if(token===active)loaded.add(which);}finally{if(inflight.get(which)===work)inflight.delete(which);}})();inflight.set(which,work);return work;}
 function showTab(which){if(!isAdmin&&which!=="training")which="training";current=which;for(const key of tabs){const view=$(key+"-view"),tab=$("show-"+key),active=key===which;view.hidden=!active;tab.hidden=!isAdmin&&key!=="training";tab.setAttribute("aria-pressed",String(active));tab.classList.toggle("secondary",!active);}if(token)ensure(which,true).catch(e=>{if(e.status===401)signOut("Session expirée.");else setMessage("Impossible de charger cette section. Actualisez.");});}
 for(const key of tabs)$("show-"+key).onclick=()=>showTab(key);
 document.querySelectorAll("[data-open-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.openTab));
-function renderOverview(){const stats=members.stats(),root=$("overview-metrics");root.replaceChildren();const pending=rows.filter(r=>r.status==="pending"||r.status==="contacted").length;for(const [title,n,target] of [["Membres actifs",stats.active,"members"],["Demandes à traiter",pending,"requests"],["Enfants",stats.children,"members"],["Adolescents",stats.teens,"members"],["Adultes",stats.adults,"members"],["Total membres",stats.total,"members"]]){const b=el("button",undefined,"overview-metric");b.type="button";b.append(el("small",title),el("strong",n));b.onclick=()=>showTab(target);root.append(b);}}
+function renderOverview(){const stats=members.stats(),root=$("overview-metrics");root.replaceChildren();const pending=rows.filter(r=>r.status==="pending"||r.status==="contacted").length;for(const [title,n,target] of [["Membres actifs",stats.active,"members"],["Adhésions à traiter",pending,"requests"],["Essais à traiter",trials.stats().pending,"trials"],["Enfants",stats.children,"members"],["Adolescents",stats.teens,"members"],["Adultes",stats.adults,"members"],["Total membres",stats.total,"members"]]){const b=el("button",undefined,"overview-metric");b.type="button";b.append(el("small",title),el("strong",n));b.onclick=()=>showTab(target);root.append(b);}}
 const labels={pending:"En attente",contacted:"Contacté",approved:"Accepté",declined:"Refusé"};
 const kind={trial:"Essai",membership:"Adhésion"};
 function setMessage(text){info.textContent=text}
 function signOut(message="Déconnecté."){
-  generation++;token=null;isAdmin=false;loaded.clear();inflight.clear();training.clear();clearTimeout(timer);rows=[];requestPage.page=1;$("request-search").value="";$("request-kind").value="all";filter.value="action";$("overview-metrics").replaceChildren();$("pending-count").textContent="";list.replaceChildren();members.clear();family.clear();onboarding.clear();finance.clear();showTab("overview");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
+  generation++;token=null;isAdmin=false;loaded.clear();inflight.clear();training.clear();trials.clear();clearTimeout(timer);rows=[];requestPage.page=1;$("request-search").value="";filter.value="action";$("overview-metrics").replaceChildren();$("pending-count").textContent="";list.replaceChildren();members.clear();family.clear();onboarding.clear();finance.clear();showTab("overview");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
 }
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
 function render(){
-  list.replaceChildren();const visible=rows.filter(r=>(filter.value==="all"||filter.value==="action"&&["pending","contacted"].includes(r.status)||r.status===filter.value)&&($("request-kind").value==="all"||$("request-kind").value===r.kind)&&matches($("request-search").value,r.contact_name,r.athlete_first_name,r.athlete_last_name,r.email,r.phone));$("pending-count").textContent=String(rows.filter(r=>["pending","contacted"].includes(r.status)).length);
+  list.replaceChildren();const visible=rows.filter(r=>(filter.value==="all"||filter.value==="action"&&["pending","contacted"].includes(r.status)||r.status===filter.value)&&matches($("request-search").value,r.contact_name,r.athlete_first_name,r.athlete_last_name,r.email,r.phone));$("pending-count").textContent=String(rows.filter(r=>["pending","contacted"].includes(r.status)).length);
   if(!visible.length){list.append(el("p","Aucune demande dans cette catégorie."));return;}
   paged(list,visible,requestPage,r=>{
     const compact=card=>record([["Pratiquant",r.kind==="membership"?[r.athlete_first_name,r.athlete_last_name].join(" "):r.contact_name],["Type",kind[r.kind]],["Groupe",r.age_group],["Date",new Date(r.created_at).toLocaleDateString("fr-LU")],["Statut",labels[r.status],r.status==="pending"?"state-warn":r.status==="approved"?"state-good":"state-muted"]],card,"requests");
@@ -70,7 +72,7 @@ function render(){
 }
 async function loadRequests(){
   const active=token;if(!active)return;
-  const data=await allPages("/rest/v1/sando_requests?select=id,created_at,kind,age_group,contact_name,email,phone,language,status,athlete_first_name,athlete_last_name,birth_date,street,postal_code,city,country,experience,belt,previous_club,sando_members(member_number)&order=created_at.desc,id.desc&limit=200",{token});
+  const data=await allPages("/rest/v1/sando_requests?select=id,created_at,kind,age_group,contact_name,email,phone,language,status,athlete_first_name,athlete_last_name,birth_date,street,postal_code,city,country,experience,belt,previous_club,sando_members(member_number)&kind=eq.membership&order=created_at.desc,id.desc&limit=200",{token});
   if(token!==active)return;rows=Array.isArray(data)?data:[];await onboarding.loadStatus();if(token===active)render();
 }
 async function reloadAfterRequest(){loaded.clear();await Promise.all([ensure("requests",true),ensure("members",true)]);if(current==="overview")renderOverview();}
@@ -88,7 +90,7 @@ login.addEventListener("submit",async e=>{
 });
 document.querySelector("#admin-logout").addEventListener("click",async()=>{const old=token;signOut();if(old)await api("/auth/v1/logout",{method:"POST",token:old}).catch(()=>{});});
 document.querySelector("#admin-refresh").addEventListener("click",async()=>{try{await ensure(current,true);setMessage("Section actualisée.");}catch(e){if(e.status===401)signOut("Session expirée.");else setMessage("Impossible d’actualiser.");}});
-for(const [field,event] of [[filter,"change"],[$("request-search"),"input"],[$("request-kind"),"change"]])field.addEventListener(event,()=>{requestPage.page=1;render();});
+for(const [field,event] of [[filter,"change"],[$("request-search"),"input"]])field.addEventListener(event,()=>{requestPage.page=1;render();});
 addEventListener("pagehide",()=>signOut());
 credentials.disabled=false;
 

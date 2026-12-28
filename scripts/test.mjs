@@ -95,3 +95,17 @@ test("V1.6.1 pagination handles 625 records without truncation",async()=>{
  assert.deepEqual(actual,data);assert.equal(calls,4);const state=pageState();state.page=25;assert.equal(pageSlice(actual,state).items.length,25);state.page=99;assert.equal(pageSlice(actual,state).pages,25);assert.equal(state.page,25);
  assert.equal(matches("emile 625","Émile","SANDO-00625"),true);assert.equal(matches("missing","Émile"),false);
 });
+
+import {membershipLink,invitationFor,invitationMailto,trialMatchesStatus} from "../src/trial-utils.js";
+test("V1.6.2 invitation templates for all four languages and safe email links",()=>{
+ for(const lang of ["fr","lb","de","en"]){const t=invitationFor(lang);assert.ok(t.body.includes(membershipLink(lang)));assert.ok(t.link.endsWith("?join=membership#request"));const link=invitationMailto("parent@example.invalid",lang);assert.ok(link.startsWith("mailto:parent@example.invalid?subject="));assert.ok(decodeURIComponent(link).includes(t.link));}
+ assert.equal(invitationMailto("evil@example.org\nBcc: other@example.org","fr"),null);
+ assert.equal(invitationMailto(null,"fr"),null);
+ assert.equal(trialMatchesStatus({status:"approved"},"all"),true);
+ assert.equal(trialMatchesStatus({status:"approved"},"action"),false);
+ assert.equal(trialMatchesStatus({status:"approved",trial_invited_at:"2026-12-28"},"invited"),true);
+});
+test("V1.6.2 trial section and membership deep link",async()=>{
+ const html=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(html.includes('id="show-trials"'));assert.ok(html.includes('id="trials-view" hidden'));assert.ok(html.includes('id="trial-filter"><option value="all">Toutes</option>'));assert.ok(html.includes("Demandes d’adhésion"));
+ const js=await readFile(new URL("../dist/assets/request.js",import.meta.url),"utf8");assert.ok(js.includes('get("join")==="membership"'));
+});
