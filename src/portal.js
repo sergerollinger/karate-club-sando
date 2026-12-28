@@ -1,8 +1,13 @@
+import {financeCopy} from "./finance-copy.js";
+import {metrics,bankBlock,chargeCard} from "./finance-view.js";
 import {api} from "./supabase-public.js";
 import {portalCopy} from "./portal-copy.js";
 import {memberNumber} from "./members.js";
 const t=portalCopy[document.documentElement.lang]||portalCopy.fr;
 const login=document.querySelector("#portal-login"),credentials=document.querySelector("#portal-credentials"),panel=document.querySelector("#portal-panel"),message=document.querySelector("#portal-message"),account=document.querySelector("#portal-account"),access=document.querySelector("#portal-access"),accessMessage=document.querySelector("#portal-access-message"),request=document.querySelector("#portal-request"),list=document.querySelector("#portal-members");
+const financeSection=document.querySelector("#portal-finance"),financeRoot=document.querySelector("#portal-finance-content"),financeLang=document.documentElement.lang,ft=financeCopy[financeLang]||financeCopy.fr;
+function clearFinance(){financeRoot.replaceChildren();financeSection.hidden=true;document.querySelector("#finance-print")?.remove();}
+function renderFinance(links,bank){clearFinance();if(!links.length)return;financeSection.hidden=false;const entries=links.flatMap(l=>{const m=one(l.sando_members);return (m?.sando_fee_charges||[]).map(c=>({c,name:m.portal_first_name+" "+m.portal_last_name}));});financeRoot.append(metrics(entries.map(e=>e.c),ft,financeLang),el("p",ft.refreshHint,"form-hint"),bankBlock(bank,ft));if(!entries.length)financeRoot.append(el("p",ft.noFees));for(const {c,name} of entries)financeRoot.append(chargeCard(c,ft,financeLang,bank,name));}
 let token=null,userId=null,timer=null,generation=0;
 const recovery=document.querySelector("#portal-recovery"),recoveryFields=document.querySelector("#recovery-fields"),passwordForm=document.querySelector("#portal-password"),passwordFields=document.querySelector("#password-fields");
 let passwordToken=null;
@@ -10,7 +15,7 @@ const redirect="https://karate-club-sando.vercel.app/portal/";
 
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const one=r=>Array.isArray(r)?r[0]:r;
-function signOut(text=t.signedOut){generation++;token=null;userId=null;passwordToken=null;clearTimeout(timer);recovery.reset();recovery.hidden=true;recoveryFields.disabled=true;passwordForm.reset();passwordForm.hidden=true;passwordFields.disabled=true;login.reset();list.replaceChildren();account.textContent="";accessMessage.textContent="";access.hidden=true;panel.hidden=true;login.hidden=false;message.textContent=text;}
+function signOut(text=t.signedOut){generation++;token=null;userId=null;passwordToken=null;clearTimeout(timer);recovery.reset();recovery.hidden=true;recoveryFields.disabled=true;passwordForm.reset();passwordForm.hidden=true;passwordFields.disabled=true;login.reset();list.replaceChildren();clearFinance();account.textContent="";accessMessage.textContent="";access.hidden=true;panel.hidden=true;login.hidden=false;message.textContent=text;}
 function render(links){
   list.replaceChildren();
   if(!links.length){list.append(el("p",t.noProfiles));return;}
@@ -32,14 +37,15 @@ function render(links){
 async function load(){
   const active=token,uid=userId;if(!active||!uid)return;
   // Even an administrator using the portal sees only their explicit links here.
-  const [accounts,links]=await Promise.all([
+  const [accounts,links,bank]=await Promise.all([
     api("/rest/v1/sando_portal_accounts?select=user_id&user_id=eq."+encodeURIComponent(uid),{token:active}),
-    api("/rest/v1/sando_portal_links?select=relationship,sando_members(member_number,portal_first_name,portal_last_name,portal_group,portal_initial_grade,membership_status,licence_number,joined_at,sando_member_grades(grade,recorded_at))&enabled=eq.true&user_id=eq."+encodeURIComponent(uid),{token:active})
+    api("/rest/v1/sando_portal_links?select=relationship,sando_members(member_number,portal_first_name,portal_last_name,portal_group,portal_initial_grade,membership_status,licence_number,joined_at,sando_member_grades(grade,recorded_at),sando_fee_charges(id,charge_number,fee_name,period,due_on,base_cents,discount_cents,total_cents,voided,sando_fee_payments(id,amount_cents,paid_on,reversal_of)))&enabled=eq.true&user_id=eq."+encodeURIComponent(uid),{token:active}),
+    api("/rest/v1/sando_bank_config?select=payee,iban,bic&id=eq.true",{token:active})
   ]);
   if(token!==active)return;
   const found=accounts?.length===1,visible=Array.isArray(links)?links:[];
   access.hidden=!!visible.length;request.hidden=found;accessMessage.textContent=found?t.waiting:t.notRequested;
-  render(visible);
+  render(visible);renderFinance(visible,bank?.[0]);
 }
 login.addEventListener("submit",async e=>{
   e.preventDefault();const attempt=++generation,button=login.querySelector("button");button.disabled=true;message.textContent=t.connecting;
@@ -58,7 +64,7 @@ request.addEventListener("click",async()=>{
   catch(e){if(token!==active)return;if(e.status===401)signOut(t.expired);else{message.textContent=t.error;try{await load();}catch{}}}
   finally{request.disabled=false;}
 });
-document.querySelector("#portal-refresh").addEventListener("click",async()=>{try{await load();}catch(e){if(e.status===401)signOut(t.expired);else{list.replaceChildren();message.textContent=t.error;}}});
+document.querySelector("#portal-refresh").addEventListener("click",async()=>{try{await load();}catch(e){if(e.status===401)signOut(t.expired);else{list.replaceChildren();clearFinance();message.textContent=t.error;}}});
 document.querySelector("#portal-logout").addEventListener("click",async()=>{const old=token;signOut();if(old)await api("/auth/v1/logout",{method:"POST",token:old}).catch(()=>{});});
 document.querySelector("#portal-forgot").addEventListener("click",()=>{login.hidden=true;recovery.hidden=false;recoveryFields.disabled=false;recovery.elements.email.value=login.elements.email.value;message.textContent="";});
 document.querySelector("#recovery-back").addEventListener("click",()=>{recovery.reset();recovery.hidden=true;recoveryFields.disabled=true;login.hidden=false;message.textContent="";});

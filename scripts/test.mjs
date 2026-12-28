@@ -58,3 +58,18 @@ test("Member registry exists in admin and exports safely",async()=>{const html=a
 test("Four localized private portals and family approval interface",async()=>{for(const lang of Object.keys(languages)){const html=await readFile(new URL("../dist"+portalPath(lang)+"index.html",import.meta.url),"utf8");assert.ok(html.includes(portalCopy[lang].title));assert.ok(html.includes('id="portal-credentials" disabled'));assert.ok(html.includes('id="portal-panel" hidden'));assert.ok(html.includes("noindex,nofollow"));assert.ok(Object.values(portalCopy[lang]).every(x=>typeof x==="string"&&x.length>0));}const a=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(a.includes('id="family-fields" disabled'));assert.ok(a.includes('name="verified"'));});
 
 test("Onboarding controls and password flows exist",async()=>{for(const lang of Object.keys(languages)){const html=await readFile(new URL("../dist"+portalPath(lang)+"index.html",import.meta.url),"utf8");assert.ok(html.includes('id="portal-forgot"'));assert.ok(html.includes('id="password-fields" disabled'));assert.ok(html.includes('id="recovery-fields" disabled'));}const a=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(a.includes('id="onboarding-view" hidden'));const js=await readFile(new URL("../dist/assets/family-admin.js",import.meta.url),"utf8");assert.ok(js.includes("Modifier la relation"));});
+
+import {parseCents,discountPreview,feeTotals,feeStatus,validIban,feeNumber} from "../src/finance-utils.js";
+import {financeCopy} from "../src/finance-copy.js";
+test("Fee arithmetic, partial payment, reversal and cancellation",()=>{
+ assert.equal(parseCents("123,45"),12345);assert.equal(parseCents("1.234"),null);assert.equal(parseCents("-1"),null);assert.equal(discountPreview(9999,1500),1500);
+ const c={total_cents:10000,sando_fee_payments:[{amount_cents:2500}]};assert.equal(feeStatus(c),"partial");assert.deepEqual(feeTotals([c]),{total:10000,paid:2500,due:7500});
+ c.sando_fee_payments.push({amount_cents:-2500});assert.equal(feeStatus(c),"pending");c.sando_fee_payments.push({amount_cents:10000});assert.equal(feeStatus(c),"paid");
+ assert.deepEqual(feeTotals([{...c,voided:true}]),{total:0,paid:0,due:0});assert.equal(feeNumber(12),"SANDO-FEE-00012");
+ assert.ok(validIban("GB82 WEST 1234 5698 7654 32"));assert.ok(!validIban("GB83 WEST 1234 5698 7654 32"));
+});
+test("V1.5 localized finance portal and admin assets",async()=>{
+ const keys=Object.keys(financeCopy.en);for(const lang of Object.keys(languages)){assert.deepEqual(Object.keys(financeCopy[lang]),keys);const html=await readFile(new URL("../dist"+portalPath(lang)+"index.html",import.meta.url),"utf8");assert.ok(html.includes('id="portal-finance" hidden'));assert.ok(html.includes(financeCopy[lang].finance));}
+ const admin=await readFile(new URL("../dist/admin/index.html",import.meta.url),"utf8");assert.ok(admin.includes('id="finance-view" hidden'));
+ for(const f of ["finance-admin.js","finance-copy.js","finance-utils.js","finance-view.js"])assert.ok((await readFile(new URL("../dist/assets/"+f,import.meta.url))).length);
+});

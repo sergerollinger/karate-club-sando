@@ -2,6 +2,10 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## V1.5 — Configurable fees and manual transfers
+
+Administration → Cotisations: create/edit membership, licence and other tariffs by age group and billing cycle; define percentage discounts based on a verified account with a configurable minimum number of active linked members. Select the applicable discount when issuing each individual payment request. Issued amounts are immutable snapshots; changing tariffs does not recalculate existing charges. Record actual bank transfers, partial payments and exact reversals, cancel unpaid requests, and export the filtered ledger as CSV. Each request has a unique transfer reference. The linked family portal shows individual requests, recorded payments, aggregate outstanding balances and printable informational statements (not tax invoices) in FR/LU/DE/EN. Configure only verified club bank details. No prices, bank details, charges or payments are preconfigured. No recurring automatic billing or online payments. Admin views load up to 500 records per list; portal displays only authorized linked profiles. Existing onboarding and public registration gates are unchanged. Apply `database/sando_v15.sql` once before deployment.
+
 ## V1.4.1 — Invitation onboarding
 
 Membership approval creates a pending invitation queue entry. The administrator verifies the recipient/relationship and authorizes sending in Invitations or uses Accepter et inviter in the application card when email is enabled; existing verified accounts are reused, new accounts receive a Supabase Auth invite. Existing families are not queued or emailed retroactively. Portal supports password creation from Auth invitation links and password recovery. The server-side Edge Function `sando-onboarding` validates caller JWTs with Supabase Auth and checks the administrator allowlist; service credentials never leave its environment. A confirmed invitee is linked by exact Auth user ID upon activation; revoked links are not restored automatically. Relationship editing is available under Accès familles.

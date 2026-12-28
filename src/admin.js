@@ -1,3 +1,4 @@
+import {initFinance} from "./finance-admin.js";
 import {initOnboarding} from "./onboarding-admin.js";
 import {initFamilyAdmin} from "./family-admin.js";
 import {initMembers,memberNumber} from "./members.js";
@@ -13,7 +14,8 @@ const members=initMembers({getToken:()=>token,setMessage,onUnauthorized:()=>sign
 const familyView=document.querySelector("#family-view"),familyTab=document.querySelector("#show-family");
 const family=initFamilyAdmin({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
 const onboardingView=document.querySelector("#onboarding-view"),onboardingTab=document.querySelector("#show-onboarding");const onboarding=initOnboarding({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});onboardingTab.addEventListener("click",()=>showTab("onboarding"));
-function showTab(which){for(const [key,view,tab] of [["members",membersView,membersTab],["requests",requestsView,requestsTab],["family",familyView,familyTab],["onboarding",onboardingView,onboardingTab]]){const active=key===which;view.hidden=!active;tab.setAttribute("aria-pressed",String(active));tab.classList.toggle("secondary",!active);}}
+const financeView=document.querySelector("#finance-view"),financeTab=document.querySelector("#show-finance");const finance=initFinance({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});financeTab.addEventListener("click",()=>showTab("finance"));
+function showTab(which){for(const [key,view,tab] of [["members",membersView,membersTab],["requests",requestsView,requestsTab],["family",familyView,familyTab],["onboarding",onboardingView,onboardingTab],["finance",financeView,financeTab]]){const active=key===which;view.hidden=!active;tab.setAttribute("aria-pressed",String(active));tab.classList.toggle("secondary",!active);}}
 familyTab.addEventListener("click",()=>showTab("family"));
 membersTab.addEventListener("click",()=>showTab("members"));requestsTab.addEventListener("click",()=>showTab("requests"));
 
@@ -21,7 +23,7 @@ const labels={pending:"En attente",contacted:"Contacté",approved:"Accepté",dec
 const kind={trial:"Essai",membership:"Adhésion"};
 function setMessage(text){info.textContent=text}
 function signOut(message="Déconnecté."){
-  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();members.clear();family.clear();onboarding.clear();showTab("members");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
+  generation++;token=null;clearTimeout(timer);rows=[];list.replaceChildren();members.clear();family.clear();onboarding.clear();finance.clear();showTab("members");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
 }
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
 function render(){
@@ -62,7 +64,7 @@ function render(){
 async function load(){
   const active=token;if(!active)return;
   const data=await api("/rest/v1/sando_requests?select=id,created_at,kind,age_group,contact_name,email,phone,language,status,athlete_first_name,athlete_last_name,birth_date,street,postal_code,city,country,experience,belt,previous_club,sando_members(member_number)&order=created_at.desc&limit=200",{token});
-  if(token!==active)return;rows=Array.isArray(data)?data:[];await Promise.all([members.load(),family.load(),onboarding.load()]);if(token===active)render();
+  if(token!==active)return;rows=Array.isArray(data)?data:[];await Promise.all([members.load(),family.load(),onboarding.load(),finance.load()]);if(token===active)render();
 }
 login.addEventListener("submit",async e=>{
   e.preventDefault();const attempt=++generation;const button=login.querySelector("button");button.disabled=true;setMessage("Connexion…");
