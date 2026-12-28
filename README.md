@@ -2,6 +2,10 @@
 
 Official public website for Karate Club Sandō · sando.lu
 
+## Branded membership acceptance email
+
+The Supabase Auth `Invite user` template (sent for newly invited portal accounts after membership approval) is stored in `supabase/templates/invite.html` with its subject in `supabase/templates/invite-subject.txt`. Apply both in the hosted Supabase dashboard under Authentication → Email Templates → Invite user, and save. This changes presentation only; keep the `{{ .ConfirmationURL }}` activation link intact. The template is in English and does not change the separate trial-to-membership email or send a new invitation to existing members.
+
 ## V1.6.3 — One-click trial invitations
 
 The Essais list has a direct **Inviter à adhérer** button. The Vercel Node.js endpoint checks the administrator's Supabase session and RLS permissions, retrieves the trial recipient from the database, and sends the localized membership link via authenticated SMTP. A database claim prevents concurrent or repeated sending; successful submission to SMTP records the date. Ambiguous SMTP outcomes remain locked for administrator investigation rather than risking a duplicate. The invitation does not create an account or member.
