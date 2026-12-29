@@ -1,7 +1,7 @@
 name: News validation
 on:
   push:
-    branches: [v1.7-news, main]
+    branches: [v1.7-news, v1.8-legal, main]
   pull_request:
 jobs:
   test:
@@ -20,3 +20,8 @@ jobs:
           for p in news lu/news de/news en/news; do test -f "dist/$p/index.html"; done
           grep -q 'show-news' dist/admin/index.html
           grep -q 'news-list' dist/index.html
+          for lang in "" lu/ de/ en/; do
+            for page in legal privacy cookies consent; do test -f "dist/${lang}${page}/index.html"; done
+            grep -q 'privacy/' "dist/${lang}index.html"
+          done
+          grep -q 'Association en cours de constitution' dist/legal/index.html
