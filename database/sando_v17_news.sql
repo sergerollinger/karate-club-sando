@@ -17,4 +17,7 @@ create policy news_admin_read on public.sando_news for select to authenticated u
 create policy news_admin_insert on public.sando_news for insert to authenticated with check(exists(select 1 from public.sando_admins where user_id=(select auth.uid())));
 create policy news_admin_update on public.sando_news for update to authenticated using(exists(select 1 from public.sando_admins where user_id=(select auth.uid()))) with check(exists(select 1 from public.sando_admins where user_id=(select auth.uid())));
 create index sando_news_publication_idx on public.sando_news(status,publish_at desc);
+alter table public.sando_news add column gallery jsonb not null default '[]'::jsonb check(jsonb_typeof(gallery)='array' and jsonb_array_length(gallery)<=12 and octet_length(gallery::text)<=24000);
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('sando-news','sando-news',true,5242880,array['image/jpeg','image/png','image/webp']);
+create policy news_photo_upload on storage.objects for insert to authenticated with check(bucket_id='sando-news' and exists(select 1 from public.sando_admins where user_id=(select auth.uid())));
 commit;
