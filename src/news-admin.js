@@ -1,0 +1,21 @@
+import {api} from "./supabase-public.js";
+export function initNews({getToken,setMessage,onUnauthorized}){
+ const root=document.querySelector("#news-root"), langs=[["fr","Français"],["lb","Lëtzebuergesch"],["de","Deutsch"],["en","English"]];
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+ const endpoint="/rest/v1/sando_news";
+ let rows=[];
+ function clear(){rows=[];root.replaceChildren()}
+ async function load(){const token=getToken();if(!token)return;const data=await api(endpoint+"?select=*&order=created_at.desc&limit=200",{token});if(token!==getToken())return;rows=data;render()}
+ function render(){root.replaceChildren();const b=el("button","+ Nouvel article");b.className="button";b.onclick=()=>editor();root.append(b);for(const row of rows){const card=el("article");card.className="card";card.append(el("h3",row.translations.fr?.title||Object.values(row.translations)[0]?.title||"Sans titre"),el("p",row.status==="published"?(new Date(row.publish_at)>new Date()?"Programmé":"Publié"):row.status==="archived"?"Archivé":"Brouillon"));const edit=el("button","Modifier");edit.className="button secondary";edit.onclick=()=>editor(row);card.append(edit);root.append(card)}}
+ function editor(row={translations:{},category:"club",status:"draft",cover_url:""}){root.replaceChildren();const f=el("form");f.className="request-box";const fields={};function field(label,name,type,value){const l=el("label",label),n=el(type==="textarea"?"textarea":"input");if(type!=="textarea")n.type=type;n.value=value||"";n.name=name;l.append(n);f.append(l);return n}function select(label,values,value){const l=el("label",label),s=el("select");for(const [v,t] of values){const o=el("option",t);o.value=v;s.append(o)}s.value=value;l.append(s);f.append(l);return s}
+ const category=select("Catégorie",[["club","Vie du club"],["competition","Compétitions"],["training","Entraînements"],["event","Événements"],["announcement","Annonces"]],row.category);
+ const cover=field("Image de couverture (URL HTTPS publique)","cover","url",row.cover_url);
+ for(const [code,label] of langs){f.append(el("h3",label));const t=row.translations[code]||{};fields[code]={title:field("Titre",code+"_title","text",t.title),intro:field("Introduction",code+"_intro","textarea",t.intro),body:field("Article",code+"_body","textarea",t.body)}}
+ const status=select("Statut",[["draft","Brouillon"],["published","Publié / programmé"],["archived","Archivé"]],row.status);
+ const localDate=row.publish_at?new Date(new Date(row.publish_at).getTime()-new Date(row.publish_at).getTimezoneOffset()*60000).toISOString().slice(0,16):"";
+ const date=field("Date de publication (heure locale, vide = maintenant)","date","datetime-local",localDate);
+ const save=el("button","Enregistrer");save.className="button";save.type="submit";const cancel=el("button","Annuler");cancel.type="button";cancel.className="button secondary";cancel.onclick=render;f.append(save,cancel);root.append(f);
+ f.onsubmit=async e=>{e.preventDefault();const token=getToken();if(!token)return;const translations={};for(const [code] of langs){const t=Object.fromEntries(Object.entries(fields[code]).map(([k,n])=>[k,n.value.trim()]));if(Object.values(t).some(Boolean)){if(!t.title){setMessage("Un titre est nécessaire pour chaque traduction saisie.");return}translations[code]=t}}if(status.value==="published"&&!Object.keys(translations).length){setMessage("Ajoutez au moins une version de l’article.");return}if(cover.value&&!cover.value.startsWith("https://")){setMessage("Utilisez une URL HTTPS.");return}save.disabled=true;try{const body={category:category.value,translations,cover_url:cover.value,status:status.value,publish_at:date.value?new Date(date.value).toISOString():new Date().toISOString()};const result=await api(endpoint+(row.id?"?id=eq."+row.id:""),{token,method:row.id?"PATCH":"POST",body,prefer:"return=representation"});if(token!==getToken())return;if(result?.length!==1)throw Error();setMessage("Article enregistré.");await load()}catch(e){if(token!==getToken())return;if(e.status===401)onUnauthorized();else setMessage("Enregistrement non confirmé. Actualisez avant de réessayer.")}finally{save.disabled=false}};
+ }
+ return {load,clear};
+}
