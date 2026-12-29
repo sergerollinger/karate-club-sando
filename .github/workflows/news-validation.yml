@@ -1,0 +1,22 @@
+name: News validation
+on:
+  push:
+    branches: [v1.7-news, main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: |
+          node --check src/news.js
+          node --check src/news-admin.js
+          for p in news lu/news de/news en/news; do test -f "dist/$p/index.html"; done
+          grep -q 'show-news' dist/admin/index.html
+          grep -q 'news-list' dist/index.html
