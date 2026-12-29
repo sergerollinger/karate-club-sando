@@ -1,1 +1,1 @@
-{"name":"karate-club-sando","version":"1.6.4","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test scripts/test.mjs && node scripts/portal-session-test.mjs","dev":"node scripts/serve.mjs"},"dependencies":{"nodemailer":"11.4.1"}}
+{"name":"karate-club-sando","version":"1.7.0","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test scripts/test.mjs && node scripts/portal-session-test.mjs && node scripts/documents-test.mjs","dev":"node scripts/serve.mjs"},"dependencies":{"nodemailer":"11.4.1"}}

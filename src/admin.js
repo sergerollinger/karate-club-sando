@@ -1,3 +1,4 @@
+import {initDocuments} from "./documents-admin.js";
 import {initTrials} from "./trial-admin.js";
 import {allPages,matches,pageState,paged,record} from "./admin-list.js";
 import {initTraining} from "./trainer.js";
@@ -20,8 +21,9 @@ const onboardingView=document.querySelector("#onboarding-view"),onboardingTab=do
 const financeView=document.querySelector("#finance-view"),financeTab=document.querySelector("#show-finance");const finance=initFinance({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
 const training=initTraining({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous."),isAdmin:()=>isAdmin});
 const trials=initTrials({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
-const tabs=["overview","members","requests","trials","family","onboarding","finance","training"];
-const loaders={members:members.load,family:family.load,onboarding:onboarding.load,finance:finance.load,training:training.load,requests:loadRequests,trials:trials.load};
+const documents=initDocuments({getToken:()=>token,setMessage,onUnauthorized:()=>signOut("Session expirée. Reconnectez-vous.")});
+const tabs=["documents","overview","members","requests","trials","family","onboarding","finance","training"];
+const loaders={documents:documents.load,members:members.load,family:family.load,onboarding:onboarding.load,finance:finance.load,training:training.load,requests:loadRequests,trials:trials.load};
 async function ensure(which,force=false){if(!token)return;if(which==="overview"){await Promise.all([ensure("members",force),ensure("requests",force),ensure("trials",force)]);if(token)renderOverview();return;}if(!force&&loaded.has(which))return;if(inflight.has(which))return inflight.get(which);const active=token;const work=(async()=>{try{await loaders[which]();if(token===active)loaded.add(which);}finally{if(inflight.get(which)===work)inflight.delete(which);}})();inflight.set(which,work);return work;}
 function showTab(which){if(!isAdmin&&which!=="training")which="training";current=which;for(const key of tabs){const view=$(key+"-view"),tab=$("show-"+key),active=key===which;view.hidden=!active;tab.hidden=!isAdmin&&key!=="training";tab.setAttribute("aria-pressed",String(active));tab.classList.toggle("secondary",!active);}if(token)ensure(which,true).catch(e=>{if(e.status===401)signOut("Session expirée.");else setMessage("Impossible de charger cette section. Actualisez.");});}
 for(const key of tabs)$("show-"+key).onclick=()=>showTab(key);
@@ -31,7 +33,7 @@ const labels={pending:"En attente",contacted:"Contacté",approved:"Accepté",dec
 const kind={trial:"Essai",membership:"Adhésion"};
 function setMessage(text){info.textContent=text}
 function signOut(message="Déconnecté."){
-  generation++;token=null;isAdmin=false;loaded.clear();inflight.clear();training.clear();trials.clear();clearTimeout(timer);rows=[];requestPage.page=1;$("request-search").value="";filter.value="action";$("overview-metrics").replaceChildren();$("pending-count").textContent="";list.replaceChildren();members.clear();family.clear();onboarding.clear();finance.clear();showTab("overview");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
+  generation++;token=null;isAdmin=false;loaded.clear();inflight.clear();training.clear();trials.clear();documents.clear();clearTimeout(timer);rows=[];requestPage.page=1;$("request-search").value="";filter.value="action";$("overview-metrics").replaceChildren();$("pending-count").textContent="";list.replaceChildren();members.clear();family.clear();onboarding.clear();finance.clear();showTab("overview");login.reset();manual.reset();manualFields.disabled=true;manualEntry.open=false;manualStatus.textContent="";manualAge.textContent="";manualBusy=false;login.hidden=false;panel.hidden=true;setMessage(message);
 }
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
 function render(){
