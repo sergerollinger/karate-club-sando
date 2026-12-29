@@ -15,6 +15,7 @@ const portraits = ["serge-rollinger.webp","carole-hoffmann.webp","luca-tomasi.we
 const logo = '<img src="/assets/sando-logo.webp" width="800" height="800" alt="Karate Club Sandō – Kaizen, Kizuna, Takumi">';
 const newsLabels={fr:["Actualités","Toutes les actualités"],lb:["Neiegkeeten","All Neiegkeeten"],de:["Aktuelles","Alle Nachrichten"],en:["News","All news"]};
 function newsPath(lang){return languages[lang].path+"news/";}
+const e=esc;
 const legalSlugs=["legal","privacy","cookies","consent"];
 const legalPath=(lang,i)=>languages[lang].path+legalSlugs[i]+"/";
 const legalLinks=lang=>legalCopy[lang].titles.map((title,i)=>'<a href="'+legalPath(lang,i)+'">'+e(title)+'</a>').join(" · ");
